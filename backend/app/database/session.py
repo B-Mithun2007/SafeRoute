@@ -12,11 +12,17 @@ Do NOT hard-code credentials. Load them exclusively from backend/.env.
 
 import logging
 import os
+from pathlib import Path
 from typing import Generator
 
+from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+# Ensure backend/.env is loaded if this module is imported before main.py
+BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
+load_dotenv(dotenv_path=BACKEND_DIR / ".env", override=False)
 
 logger = logging.getLogger(__name__)
 

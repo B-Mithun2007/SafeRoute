@@ -33,7 +33,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.database import init_db
 
 # Import route modules
-from app.routes import health_router, auth_router, db_health_router
+from app.routes import health_router, auth_router, db_health_router, routes_router
 
 
 @asynccontextmanager
@@ -125,6 +125,9 @@ app.include_router(auth_router)
 
 # Database health: GET /api/db-health
 app.include_router(db_health_router)
+
+# Route evaluation: POST /api/v1/routes/evaluate
+app.include_router(routes_router, prefix="/api/v1/routes")
 
 
 # ---------------------------------------------------------------------------

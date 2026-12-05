@@ -8,11 +8,19 @@ from typing import Any, Dict, Optional
 import bcrypt
 import jwt
 from dotenv import load_dotenv
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 # Ensure backend/.env is loaded without overriding existing OS environment variables
+# BEFORE importing app.database.session (which reads DATABASE_URL at import time).
 BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
 ENV_PATH = BACKEND_DIR / ".env"
 load_dotenv(dotenv_path=ENV_PATH, override=False)
+
+from app.database.session import get_db
+from app.models.user import User
 
 # Documented development fallback secret (minimum 32 bytes for HS256)
 DEV_DEFAULT_SECRET = "saferoute-ai-dev-secret-key-minimum-32-bytes-secure!"
@@ -104,3 +112,46 @@ def validate_token(token: str) -> Optional[Dict[str, Any]]:
         return decode_access_token(token)
     except jwt.PyJWTError:
         return None
+
+
+_bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def get_current_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    """FastAPI dependency that validates a Bearer JWT and loads the active User.
+
+    Rejects missing, malformed, expired, or unknown-user tokens with HTTP 401,
+    and rejects inactive accounts with HTTP 403.
+    """
+    auth_error = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    if not credentials or credentials.scheme.lower() != "bearer" or not credentials.credentials:
+        raise auth_error
+
+    try:
+        payload = decode_access_token(credentials.credentials)
+    except jwt.PyJWTError:
+        raise auth_error
+
+    user_id = payload.get("sub")
+    if not user_id or not isinstance(user_id, str):
+        raise auth_error
+
+    user = db.scalar(select(User).where(User.id == user_id))
+    if not user:
+        raise auth_error
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is inactive. Please contact support.",
+        )
+
+    return user
