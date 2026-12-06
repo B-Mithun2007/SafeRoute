@@ -1,0 +1,6 @@
+# ML module dependencies (versions match backend/requirements.txt so one venv works for both)
+numpy==2.2.6
+pandas==2.3.3
+scikit-learn==1.7.2
+joblib==1.6.0
+pytest>=8.0

@@ -1,0 +1,79 @@
+{
+  "contract": "grid_cell_time_band_v1",
+  "feature_names": [
+    "band_morning",
+    "band_afternoon",
+    "band_evening",
+    "band_night",
+    "reports_band_3m",
+    "reports_band_12m",
+    "reports_cell_all_bands_12m",
+    "reports_neighbours_band_12m",
+    "months_with_reports_band_12m",
+    "verified_share_12m",
+    "mean_severity_12m"
+  ],
+  "features": {
+    "band_morning": {
+      "type": "int 0/1",
+      "unit": "-",
+      "desc": "1 if time band is MORNING (06-12)"
+    },
+    "band_afternoon": {
+      "type": "int 0/1",
+      "unit": "-",
+      "desc": "1 if time band is AFTERNOON (12-18)"
+    },
+    "band_evening": {
+      "type": "int 0/1",
+      "unit": "-",
+      "desc": "1 if time band is EVENING (18-24)"
+    },
+    "band_night": {
+      "type": "int 0/1",
+      "unit": "-",
+      "desc": "1 if time band is NIGHT (00-06)"
+    },
+    "reports_band_3m": {
+      "type": "float >=0",
+      "unit": "reports",
+      "desc": "Reports in this cell and band, last 3 months"
+    },
+    "reports_band_12m": {
+      "type": "float >=0",
+      "unit": "reports",
+      "desc": "Reports in this cell and band, last 12 months"
+    },
+    "reports_cell_all_bands_12m": {
+      "type": "float >=0",
+      "unit": "reports",
+      "desc": "Reports in this cell, all bands, last 12 months"
+    },
+    "reports_neighbours_band_12m": {
+      "type": "float >=0 or NaN",
+      "unit": "reports",
+      "desc": "Reports in the 8 surrounding cells, same band, last 12 months (NaN when cells have no neighbour map, e.g. wards)"
+    },
+    "months_with_reports_band_12m": {
+      "type": "float 0-12",
+      "unit": "months",
+      "desc": "Months in the last 12 with at least one report in this cell and band"
+    },
+    "verified_share_12m": {
+      "type": "float 0-1 or NaN",
+      "unit": "share",
+      "desc": "Share of last-12-month reports (cell, band) that are verified; NaN when unknown"
+    },
+    "mean_severity_12m": {
+      "type": "float 1-5 or NaN",
+      "unit": "severity",
+      "desc": "Mean severity of last-12-month reports (cell, band); NaN when none have severity"
+    }
+  },
+  "missing_values": "NaN (never replaced with 0)",
+  "class_labels": [
+    "LOW_RISK",
+    "MODERATE_RISK",
+    "HIGH_RISK"
+  ]
+}

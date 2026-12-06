@@ -1,0 +1,83 @@
+{
+  "_note": "SYNTHETIC MODEL - illustrates the response format only; not real risk.",
+  "request": {
+    "cells": [
+      "R000C008",
+      "R000C017",
+      "R002C042",
+      "R000C000",
+      "R999C999",
+      "W-NOT-A-CELL"
+    ],
+    "time_band": "EVENING"
+  },
+  "response": {
+    "contract": "grid_cell_time_band_v1",
+    "status": "OK",
+    "model_version": "cart-cbe-20261206-791601a995-SYNTHETIC",
+    "is_synthetic": true,
+    "time_band": "EVENING",
+    "features_as_of": "2025-12",
+    "cells": [
+      {
+        "cell_id": "R000C008",
+        "risk_level": "LOW_RISK",
+        "class_probabilities": null,
+        "insufficient_data": false,
+        "reason": null,
+        "warnings": []
+      },
+      {
+        "cell_id": "R000C017",
+        "risk_level": "MODERATE_RISK",
+        "class_probabilities": null,
+        "insufficient_data": false,
+        "reason": null,
+        "warnings": []
+      },
+      {
+        "cell_id": "R002C042",
+        "risk_level": "HIGH_RISK",
+        "class_probabilities": null,
+        "insufficient_data": false,
+        "reason": null,
+        "warnings": []
+      },
+      {
+        "cell_id": "R000C000",
+        "risk_level": "UNKNOWN",
+        "class_probabilities": null,
+        "insufficient_data": true,
+        "reason": "insufficient_coverage",
+        "warnings": [
+          "Not enough data for this cell; risk is unknown (not low)."
+        ]
+      },
+      {
+        "cell_id": "R999C999",
+        "risk_level": "UNKNOWN",
+        "class_probabilities": null,
+        "insufficient_data": true,
+        "reason": "outside_training_region",
+        "warnings": [
+          "Cell not in the model's training region."
+        ]
+      },
+      {
+        "cell_id": "W-NOT-A-CELL",
+        "risk_level": "UNKNOWN",
+        "class_probabilities": null,
+        "insufficient_data": true,
+        "reason": "invalid_cell_id",
+        "warnings": [
+          "Not a valid cell id."
+        ]
+      }
+    ],
+    "warnings": [
+      "SYNTHETIC MODEL - test/demo output only, not real-world risk.",
+      "Model did not meet the ML-mode bar (baselines/overfitting/synthetic); backend should keep rule-based mode.",
+      "Features are 12 months old (as of 2025-12); retrain with recent data."
+    ]
+  }
+}
