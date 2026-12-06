@@ -1,7 +1,7 @@
 """Central configuration for the grid_cell_time_band_v1 model.
 
-Every value here is a project choice, not a fact about Coimbatore. Values marked
-"TO AGREE" still need sign-off from the backend developer (see docs/ml/ML_CONTRACT.md).
+Every value here is a project choice, not a fact about Coimbatore. Labels, cell size
+and model path were agreed with the backend on 2026-12-06 (docs/ml/ML_CONTRACT.md v1.0).
 """
 
 from __future__ import annotations
@@ -25,14 +25,15 @@ TIME_BAND_HOURS: Dict[str, Tuple[int, int]] = {
 
 # ---------------------------------------------------------------------------
 # Risk labels. Model classes are a 3-level subset of the backend's
-# VALID_RISK_CLASS_LABELS. "MEDIUM" in team discussions == MODERATE_RISK.  TO AGREE
+# VALID_RISK_CLASS_LABELS. "MEDIUM" == MODERATE_RISK; ELEVATED_RISK is retired.  (agreed v1.0)
 # ---------------------------------------------------------------------------
 UNKNOWN = "UNKNOWN"
 RISK_CLASSES: Tuple[str, ...] = ("LOW_RISK", "MODERATE_RISK", "HIGH_RISK")
 
 # ---------------------------------------------------------------------------
 # Grid. Bounding box is an APPROXIMATE project box around Coimbatore city.
-# It is configuration, not data: verify against the CCMC ward boundaries.  TO AGREE
+# It is configuration, not data: still to be checked against the CCMC ward boundaries.
+# Cell size 500 m agreed in contract v1.0.
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class GridSpec:
@@ -116,4 +117,4 @@ CATEGORIES: Tuple[str, ...] = (
 
 SOURCE_TYPES: Tuple[str, ...] = ("community", "official_record", "synthetic_test")
 
-DEFAULT_ARTIFACT_NAME = "cell_risk_model.joblib"   # TO AGREE (backend default is route-level safety_model.joblib)
+DEFAULT_ARTIFACT_NAME = "cell_risk_model.joblib"   # agreed v1.0; env ML_CELL_MODEL_PATH (separate from route-level ML_MODEL_PATH)
