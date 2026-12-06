@@ -15,24 +15,31 @@ Safety & reliability guarantees:
   - No route is ever claimed to be guaranteed safe.
 """
 
+import os
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Dict, List, Literal, Optional, Tuple
+from datetime import datetime, timezone
+from typing import Dict, List, Literal, Optional, Sequence, Tuple
 
 import numpy as np
 from sklearn.tree import DecisionTreeClassifier
 
 from app.schemas.route import (
+    Coordinates,
     CoverageStatus,
     DataCoverage,
     RiskLevel,
     RoutePreferences,
     SafetyFactors,
 )
-from app.services.model_loader import MODEL_FEATURE_NAMES, load_cart_model
+from app.services.model_loader import (
+    MODEL_FEATURE_NAMES,
+    get_cached_cart_model,
+    resolve_model_path,
+)
 from app.services.spatial_service import SpatialAssessment
 
 ScoringMode = Literal["RULE_BASED", "ML"]
+TimeBand = Literal["MORNING", "AFTERNOON", "EVENING", "NIGHT"]
 
 SAFETY_DISCLAIMER = (
     "Estimated risk scores are based on available community reports and mapped "
@@ -47,18 +54,19 @@ RISK_THRESHOLDS: Tuple[Tuple[float, RiskLevel], ...] = (
 )
 
 _RISK_CLASS_LABELS = {"LOW_RISK", "MODERATE_RISK", "ELEVATED_RISK", "HIGH_RISK"}
-_INT_TO_RISK_LEVEL: Dict[int, RiskLevel] = {
-    0: "LOW_RISK",
-    1: "MODERATE_RISK",
-    2: "ELEVATED_RISK",
-    3: "HIGH_RISK",
-}
-_RISK_LEVEL_MIDPOINT: Dict[RiskLevel, float] = {
-    "LOW_RISK": 15.0,
-    "MODERATE_RISK": 37.5,
-    "ELEVATED_RISK": 62.5,
-    "HIGH_RISK": 87.5,
-}
+
+
+def get_time_band(at_time: Optional[datetime] = None) -> TimeBand:
+    """Maps a timestamp (UTC or aware local) to a coarse time-of-day band for future ML use."""
+    dt = at_time or datetime.now(timezone.utc)
+    hour = dt.hour
+    if 6 <= hour < 12:
+        return "MORNING"
+    if 12 <= hour < 18:
+        return "AFTERNOON"
+    if 18 <= hour < 22:
+        return "EVENING"
+    return "NIGHT"
 
 
 @dataclass(frozen=True)
@@ -124,7 +132,26 @@ class SafetyEvaluationResult:
     safety_factors: SafetyFactors
     data_coverage: DataCoverage
     explanations: List[str]
+    model_version: Optional[str] = None
     disclaimer: str = SAFETY_DISCLAIMER
+
+
+def is_route_within_bbox(
+    route_coordinates: Optional[Sequence[Coordinates]],
+    bbox: Tuple[float, float, float, float],
+) -> bool:
+    """Returns True only if route_coordinates are non-empty and all lie within bbox.
+
+    Note: Passing a bounding-box check does not guarantee dense training coverage
+    everywhere inside the box, only that the route is not outside the declared region.
+    """
+    if not route_coordinates:
+        return False
+    min_lat, min_lng, max_lat, max_lng = bbox
+    return all(
+        min_lat <= c.latitude <= max_lat and min_lng <= c.longitude <= max_lng
+        for c in route_coordinates
+    )
 
 
 def extract_features(assessment: SpatialAssessment) -> FeatureVector:
@@ -193,6 +220,7 @@ def _compute_data_coverage(assessment: SpatialAssessment) -> Tuple[DataCoverage,
 def _build_explanations(
     assessment: SpatialAssessment,
     has_sufficient_evidence: bool,
+    preferences: Optional[RoutePreferences] = None,
 ) -> List[str]:
     """Generates transparent explanations grounded strictly in observed spatial data."""
     explanations: List[str] = []
@@ -223,6 +251,10 @@ def _build_explanations(
                         f"{assessment.unverified_incident_count} unverified community report(s) "
                         "within 100m are included separately with lower weighting."
                     )
+                explanations.append(
+                    "Observed nearby reports reflect submitted entries only and do not imply "
+                    "comprehensive monitoring across the entire corridor."
+                )
         else:
             explanations.append(
                 "Incident dataset coverage is unavailable for this area."
@@ -247,21 +279,34 @@ def _build_explanations(
             explanations.append("Safety-zone data is unavailable for this area.")
 
     if not assessment.has_lighting_data:
-        explanations.append(
-            "Street-lighting information is unavailable; unknown factors are not treated as zero risk."
-        )
+        if preferences and preferences.prioritize_lighting:
+            explanations.append(
+                "Street-lighting preference could not be applied because lighting data is unavailable; "
+                "unknown factors are not treated as zero risk."
+            )
+        else:
+            explanations.append(
+                "Street-lighting information is unavailable; unknown factors are not treated as zero risk."
+            )
 
     return explanations
 
 
-def _build_safety_factors(features: FeatureVector) -> SafetyFactors:
+def _build_safety_factors(
+    assessment: SpatialAssessment,
+    features: FeatureVector,
+) -> SafetyFactors:
     return SafetyFactors(
         incident_count=features.incident_count,
         incident_count_within_100m=features.incident_count,
         verified_incident_count=features.verified_incident_count,
         unverified_incident_count=features.unverified_incident_count,
         average_incident_severity=features.average_incident_severity,
-        recent_incidents_30d=features.incident_count,
+        # IncidentReport tracks submission time (reported_at), not occurrence time
+        # (occurred_at). Keep recent_incidents_30d as None until occurred_at exists,
+        # and expose recent_reports_30d for 30-day submission counts.
+        recent_incidents_30d=None,
+        recent_reports_30d=assessment.recent_reports_30d,
         intersecting_safety_zone_count=features.intersecting_safety_zone_count,
         safety_zone_coverage_ratio=features.safety_zone_coverage_ratio,
         average_safety_zone_score=features.average_safety_zone_score,
@@ -282,7 +327,12 @@ class SafetyScorer:
         self.config = baseline_config or BaselineConfig()
         self.model_path = model_path
         self.enable_ml = enable_ml
-        self._model_result = load_cart_model(model_path) if enable_ml else None
+        if enable_ml:
+            resolved = str(resolve_model_path(model_path))
+            env = os.getenv("ENVIRONMENT", "development").strip().lower()
+            self._model_result = get_cached_cart_model(resolved, env)
+        else:
+            self._model_result = None
 
     @property
     def loaded_model(self) -> Optional[DecisionTreeClassifier]:
@@ -290,19 +340,26 @@ class SafetyScorer:
             return None
         return self._model_result.model
 
+    @property
+    def model_version(self) -> Optional[str]:
+        if self._model_result is None or self._model_result.metadata is None:
+            return None
+        return self._model_result.metadata.model_version
+
     def score_route(
         self,
         assessment: SpatialAssessment,
         preferences: Optional[RoutePreferences] = None,
+        route_coordinates: Optional[Sequence[Coordinates]] = None,
     ) -> SafetyEvaluationResult:
-        """Evaluates route safety using ML (if validated) or the rule-based baseline.
+        """Evaluates route safety using ML (if validated & in-region) or the rule-based baseline.
 
         Returns UNKNOWN with null scores when insufficient spatial evidence exists.
         """
         features = extract_features(assessment)
-        safety_factors = _build_safety_factors(features)
+        safety_factors = _build_safety_factors(assessment, features)
         coverage, coverage_ratio, has_sufficient_evidence = _compute_data_coverage(assessment)
-        explanations = _build_explanations(assessment, has_sufficient_evidence)
+        explanations = _build_explanations(assessment, has_sufficient_evidence, preferences)
         coverage_note = (
             f"Domain coverage {coverage_ratio:.0%} "
             f"(proportion of incident, safety-zone, and lighting domains available; "
@@ -323,17 +380,26 @@ class SafetyScorer:
             )
 
         if self.loaded_model is not None:
-            ml_result = self._try_ml_inference(
-                model=self.loaded_model,
-                features=features,
-                safety_factors=safety_factors,
-                coverage=coverage,
-                coverage_ratio=coverage_ratio,
-                coverage_note=coverage_note,
-                explanations=explanations,
-            )
-            if ml_result is not None:
-                return ml_result
+            metadata = self._model_result.metadata if self._model_result else None
+            if metadata is not None and is_route_within_bbox(
+                route_coordinates, metadata.training_region_bbox
+            ):
+                ml_result = self._try_ml_inference(
+                    model=self.loaded_model,
+                    features=features,
+                    safety_factors=safety_factors,
+                    coverage=coverage,
+                    coverage_ratio=coverage_ratio,
+                    coverage_note=coverage_note,
+                    explanations=explanations,
+                )
+                if ml_result is not None:
+                    return ml_result
+            else:
+                explanations.append(
+                    "Route falls outside (or could not be verified within) the ML model's "
+                    "declared training region; ML prediction was skipped in favor of rule-based fallback."
+                )
 
         return self._score_rule_based(
             assessment=assessment,
@@ -355,7 +421,10 @@ class SafetyScorer:
         coverage_note: str,
         explanations: List[str],
     ) -> Optional[SafetyEvaluationResult]:
-        """Runs validated CART DecisionTreeClassifier inference; returns None on failure."""
+        """Runs validated CART DecisionTreeClassifier inference; returns None on failure.
+
+        Does NOT generate numeric 0-100 scores from uncalibrated class probabilities.
+        """
         try:
             x_input = features.to_model_array()
             if x_input.shape != (1, len(MODEL_FEATURE_NAMES)):
@@ -366,26 +435,12 @@ class SafetyScorer:
             if risk_level is None:
                 return None
 
-            risk_score = _RISK_LEVEL_MIDPOINT[risk_level]
-            if hasattr(model, "predict_proba"):
-                probs = model.predict_proba(x_input)[0]
-                weighted_risk = 0.0
-                valid_classes = True
-                for cls_val, prob in zip(model.classes_, probs):
-                    cls_label = self._normalize_ml_label(cls_val)
-                    if cls_label is None:
-                        valid_classes = False
-                        break
-                    weighted_risk += float(prob) * _RISK_LEVEL_MIDPOINT[cls_label]
-                if valid_classes:
-                    risk_score = round(min(100.0, max(0.0, weighted_risk)), 2)
-
-            safety_score = round(100.0 - risk_score, 2)
             return SafetyEvaluationResult(
-                safety_score=safety_score,
-                risk_score=risk_score,
+                safety_score=None,
+                risk_score=None,
                 risk_level=risk_level,
                 scoring_mode="ML",
+                model_version=self.model_version,
                 data_coverage_ratio=coverage_ratio,
                 data_coverage_note=coverage_note,
                 safety_factors=safety_factors,
@@ -398,10 +453,9 @@ class SafetyScorer:
 
     @staticmethod
     def _normalize_ml_label(raw_label: object) -> Optional[RiskLevel]:
+        """Accepts only explicit risk-level strings; never assumes integer class mapping."""
         if isinstance(raw_label, str) and raw_label in _RISK_CLASS_LABELS:
             return raw_label  # type: ignore[return-value]
-        if isinstance(raw_label, (int, np.integer)):
-            return _INT_TO_RISK_LEVEL.get(int(raw_label))
         return None
 
     def _score_rule_based(

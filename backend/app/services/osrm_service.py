@@ -19,6 +19,7 @@ from app.schemas.route import Coordinates, TravelMode
 
 _DEFAULT_OSRM_BASE_URL = "http://router.project-osrm.org"
 _DEFAULT_OSRM_TIMEOUT_SECONDS = 10.0
+_DEFAULT_SUPPORTED_MODES: Set[str] = {"driving"}
 
 _MODE_TO_OSRM_PROFILE: Dict[str, str] = {
     "walking": "foot",
@@ -113,9 +114,24 @@ def decode_polyline(encoded: str, precision: int = 5) -> List[Coordinates]:
 
 
 def _parse_supported_modes(raw: Optional[str]) -> Set[str]:
+    # Default to 'driving' only because the public router.project-osrm.org server
+    # only provides a driving profile and would otherwise silently route /foot/
+    # requests over car roads. Enable 'walking' only when a genuine foot-profile
+    # OSRM server is configured via OSRM_BASE_URL and OSRM_SUPPORTED_MODES.
     if not raw or not raw.strip():
-        return set(_MODE_TO_OSRM_PROFILE.keys())
-    return {item.strip().lower() for item in raw.split(",") if item.strip()}
+        return set(_DEFAULT_SUPPORTED_MODES)
+    parsed = {item.strip().lower() for item in raw.split(",") if item.strip()}
+    unknown_modes = parsed - set(_MODE_TO_OSRM_PROFILE.keys())
+    if unknown_modes:
+        raise OSRMUnsupportedModeError(
+            f"Unsupported mode(s) configured in OSRM_SUPPORTED_MODES: {sorted(unknown_modes)}. "
+            f"Supported profiles: {sorted(_MODE_TO_OSRM_PROFILE.keys())}."
+        )
+    return parsed
+
+
+def _is_public_driving_only_osrm(base_url: str) -> bool:
+    return "router.project-osrm.org" in base_url.lower()
 
 
 class OSRMService:
@@ -141,9 +157,20 @@ class OSRMService:
                 self.timeout_seconds = _DEFAULT_OSRM_TIMEOUT_SECONDS
 
         if supported_modes is not None:
-            self.supported_modes = {m.lower() for m in supported_modes}
+            normalized = {m.strip().lower() for m in supported_modes if m.strip()}
+            unknown = normalized - set(_MODE_TO_OSRM_PROFILE.keys())
+            if unknown:
+                raise OSRMUnsupportedModeError(
+                    f"Unsupported travel mode(s) in supported_modes: {sorted(unknown)}."
+                )
+            self.supported_modes = normalized
         else:
             self.supported_modes = _parse_supported_modes(os.getenv("OSRM_SUPPORTED_MODES"))
+
+        # Guard: public router.project-osrm.org only serves a driving profile.
+        # Walking requires an explicitly configured non-public foot-profile OSRM server.
+        if "walking" in self.supported_modes and _is_public_driving_only_osrm(self.base_url):
+            self.supported_modes.discard("walking")
 
         self._owns_client = client is None
         self._client = client or httpx.Client(

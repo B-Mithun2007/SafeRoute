@@ -156,7 +156,7 @@ class TestOSRMService(unittest.TestCase):
         service = OSRMService(base_url="https://mock-osrm.local", timeout_seconds=2.5, client=client)
 
         with self.assertRaises(OSRMTimeoutError):
-            service.get_routes(self.origin, self.destination, travel_mode="walking")
+            service.get_routes(self.origin, self.destination, travel_mode="driving")
 
     def test_osrm_connection_error_raises(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:
@@ -182,7 +182,7 @@ class TestOSRMService(unittest.TestCase):
         service = OSRMService(base_url="https://mock-osrm.local", client=client)
 
         with self.assertRaises(OSRMNoRouteError):
-            service.get_routes(self.origin, self.destination, travel_mode="walking")
+            service.get_routes(self.origin, self.destination, travel_mode="driving")
 
     def test_unsupported_travel_mode_never_falls_back_to_driving(self) -> None:
         called = False

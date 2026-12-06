@@ -13,7 +13,7 @@ Data quality principles:
 
 import math
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Optional, Sequence
 
 from geoalchemy2 import Geography
@@ -38,6 +38,7 @@ class IncidentProximityResult:
     incident_count: int
     verified_incident_count: int
     unverified_incident_count: int
+    recent_reports_30d: int
     average_incident_severity: Optional[float]
     latest_incident_at: Optional[datetime]
     has_incident_data: bool
@@ -69,6 +70,8 @@ class SpatialAssessment:
     has_safety_zone_data: bool
     has_lighting_data: bool = False
     well_lit_segments_ratio: Optional[float] = None
+    recent_reports_30d: int = 0
+    route_length_meters: float = 0.0
 
 
 def validate_route_coordinates(route_coordinates: Sequence[Coordinates]) -> None:
@@ -120,12 +123,9 @@ class SpatialService:
         route_geog = cast(route_geom, Geography)
         incident_geog = cast(IncidentReport.location, Geography)
 
-        # Check whether any active incident records exist in the database at all
-        # so 0 nearby incidents is distinguishable from an empty dataset.
-        has_data_stmt = select(func.count(IncidentReport.id)).where(
-            IncidentReport.is_active.is_(True)
-        )
-        total_active_incidents = int(self.db.scalar(has_data_stmt) or 0)
+        # Compute 30-day submission cutoff based on reported_at (submission timestamp,
+        # NOT incident occurrence time — IncidentReport has no occurred_at column).
+        cutoff_30d = datetime.now(timezone.utc) - timedelta(days=30)
 
         stmt = select(
             func.count(IncidentReport.id).label("incident_count"),
@@ -137,6 +137,19 @@ class SpatialService:
                 func.sum(case((IncidentReport.is_verified.is_(False), 1), else_=0)),
                 0,
             ).label("unverified_count"),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            IncidentReport.reported_at.is_not(None)
+                            & (IncidentReport.reported_at >= cutoff_30d),
+                            1,
+                        ),
+                        else_=0,
+                    )
+                ),
+                0,
+            ).label("recent_reports_30d"),
             func.avg(IncidentReport.severity).label("avg_severity"),
             func.max(IncidentReport.reported_at).label("latest_reported_at"),
         ).where(
@@ -148,15 +161,24 @@ class SpatialService:
         incident_count = int(row.incident_count or 0)
         verified_count = int(row.verified_count or 0)
         unverified_count = int(row.unverified_count or 0)
+        recent_reports_30d = int(getattr(row, "recent_reports_30d", 0) or 0)
         avg_severity = float(row.avg_severity) if row.avg_severity is not None else None
 
+        # Conservative local-only coverage:
+        # Never use a global table count (incidents in another city must not mark
+        # an unmonitored route as having incident coverage). Without a spatial
+        # coverage grid or ward-level reporting metadata table, 0 nearby incidents
+        # cannot be distinguished from an unmonitored area, so has_incident_data
+        # is True only when local incident reports were actually observed along
+        # the route.
         return IncidentProximityResult(
             incident_count=incident_count,
             verified_incident_count=verified_count,
             unverified_incident_count=unverified_count,
+            recent_reports_30d=recent_reports_30d,
             average_incident_severity=avg_severity,
             latest_incident_at=row.latest_reported_at,
-            has_incident_data=total_active_incidents > 0,
+            has_incident_data=incident_count > 0,
         )
 
     def get_safety_zone_metrics(
@@ -167,12 +189,6 @@ class SpatialService:
         route_wkt = build_route_wkt(route_coordinates)
         route_geom = func.ST_GeomFromText(route_wkt, SRID_WGS84)
         route_geog = cast(route_geom, Geography)
-
-        has_data_stmt = select(func.count(SafetyZone.id)).where(
-            SafetyZone.is_active.is_(True),
-            SafetyZone.boundary.is_not(None),
-        )
-        total_active_zones = int(self.db.scalar(has_data_stmt) or 0)
 
         # ST_Union merges overlapping polygons before intersecting with the route
         # so overlapping safety zones are never double-counted in coverage_ratio.
@@ -205,7 +221,7 @@ class SpatialService:
             intersecting_safety_zone_count=zone_count,
             average_safety_zone_score=avg_score,
             safety_zone_coverage_ratio=coverage_ratio,
-            has_safety_zone_data=total_active_zones > 0,
+            has_safety_zone_data=zone_count > 0,
         )
 
     def assess_route(
@@ -230,4 +246,5 @@ class SpatialService:
             has_safety_zone_data=zones.has_safety_zone_data,
             has_lighting_data=False,
             well_lit_segments_ratio=None,
+            recent_reports_30d=incidents.recent_reports_30d,
         )

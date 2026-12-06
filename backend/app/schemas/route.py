@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 TravelMode = Literal["walking", "driving"]
 RiskLevel = Literal["LOW_RISK", "MODERATE_RISK", "ELEVATED_RISK", "HIGH_RISK", "UNKNOWN"]
 RouteType = Literal["SAFEST", "FASTEST", "ALTERNATIVE"]
+RouteTag = Literal["LOWEST_ESTIMATED_RISK", "FASTEST", "ALTERNATIVE"]
 CoverageStatus = Literal["FULL", "PARTIAL", "NO_DATA"]
 
 
@@ -41,7 +42,10 @@ class RoutePreferences(BaseModel):
 
     prioritize_lighting: bool = Field(
         default=True,
-        description="Prefer corridors with better street lighting when data is available.",
+        description=(
+            "Prefer corridors with better street lighting when data is available "
+            "(currently unsupported because street-lighting data is unavailable)."
+        ),
     )
     avoid_high_incident_zones: bool = Field(
         default=True,
@@ -51,7 +55,10 @@ class RoutePreferences(BaseModel):
         default=30.0,
         ge=0.0,
         le=100.0,
-        description="Maximum acceptable detour percentage relative to the shortest route (0 to 100).",
+        description=(
+            "Maximum acceptable detour percentage relative to the fastest route (0 to 100). "
+            "Currently informational/filtering metadata for route comparison."
+        ),
     )
 
     @field_validator("max_detour_percent")
@@ -107,7 +114,16 @@ class SafetyFactors(BaseModel):
     verified_incident_count: int = Field(default=0, ge=0)
     unverified_incident_count: int = Field(default=0, ge=0)
     average_incident_severity: Optional[float] = Field(default=None, ge=1.0, le=5.0)
-    recent_incidents_30d: int = Field(default=0, ge=0)
+    recent_incidents_30d: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description="Actual incidents occurring in the last 30 days (null until occurred_at is tracked).",
+    )
+    recent_reports_30d: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description="Community reports submitted in the last 30 days (based on reported_at).",
+    )
     intersecting_safety_zone_count: int = Field(default=0, ge=0)
     safety_zone_coverage_ratio: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     average_safety_zone_score: Optional[float] = Field(default=None, ge=0.0, le=1.0)
@@ -133,6 +149,7 @@ class EvaluatedRoute(BaseModel):
     route_id: str
     name: str
     type: RouteType
+    tags: list[RouteTag] = Field(default_factory=list)
     distance_meters: float = Field(..., ge=0.0)
     estimated_duration_seconds: float = Field(..., ge=0.0)
     polyline: str
@@ -141,6 +158,7 @@ class EvaluatedRoute(BaseModel):
     risk_score: Optional[float] = Field(default=None, ge=0.0, le=100.0)
     risk_level: RiskLevel = "UNKNOWN"
     scoring_mode: Optional[str] = None
+    model_version: Optional[str] = None
     safety_factors: Optional[SafetyFactors] = None
     data_coverage: Optional[DataCoverage] = None
     explanations: list[str] = Field(default_factory=list)

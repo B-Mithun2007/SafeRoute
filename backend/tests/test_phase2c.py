@@ -1,16 +1,17 @@
 """Phase 2C unit tests: feature engineering, rule-based baseline, UNKNOWN, and CART loader."""
 
+import os
 import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import joblib
 import numpy as np
 from sklearn.tree import DecisionTreeClassifier
 
-from app.schemas.route import RoutePreferences
+from app.schemas.route import Coordinates, RoutePreferences
 from app.services.model_loader import MODEL_FEATURE_NAMES, load_cart_model
 from app.services.safety_scorer import (
     SafetyScorer,
@@ -184,9 +185,22 @@ class TestCARTModelLoaderAndInference(unittest.TestCase):
             clf = DecisionTreeClassifier(random_state=0)
             # Fit with only 3 features instead of 8
             clf.fit([[0, 0, 0], [5, 5, 0]], ["LOW_RISK", "HIGH_RISK"])
-            joblib.dump(clf, model_path)
+            joblib.dump(
+                {
+                    "model": clf,
+                    "feature_names": ["f1", "f2", "f3"],
+                    "class_labels": [str(c) for c in clf.classes_],
+                    "model_version": "0.1.0",
+                    "training_region_bbox": [10.9, 76.8, 11.1, 77.1],
+                    "data_period": "2026-01_to_2026-10",
+                    "data_source": "unit-test",
+                    "is_synthetic": True,
+                },
+                model_path,
+            )
 
-            res = load_cart_model(str(model_path))
+            with patch.dict(os.environ, {"ENVIRONMENT": "test"}):
+                res = load_cart_model(str(model_path))
             self.assertEqual(res.status, "incompatible_schema")
             self.assertIsNone(res.model)
 
@@ -204,9 +218,22 @@ class TestCARTModelLoaderAndInference(unittest.TestCase):
             )
             y_fixture = np.array(["LOW_RISK", "HIGH_RISK"])
             clf.fit(x_fixture, y_fixture)
-            joblib.dump({"model": clf, "feature_names": list(MODEL_FEATURE_NAMES)}, model_path)
+            joblib.dump(
+                {
+                    "model": clf,
+                    "feature_names": list(MODEL_FEATURE_NAMES),
+                    "class_labels": [str(c) for c in clf.classes_],
+                    "model_version": "cart-test-v1",
+                    "training_region_bbox": [10.9, 76.8, 11.1, 77.1],
+                    "data_period": "2026-01_to_2026-10",
+                    "data_source": "unit-test",
+                    "is_synthetic": True,
+                },
+                model_path,
+            )
 
-            scorer = SafetyScorer(model_path=str(model_path), enable_ml=True)
+            with patch.dict(os.environ, {"ENVIRONMENT": "test"}):
+                scorer = SafetyScorer(model_path=str(model_path), enable_ml=True)
             self.assertIsNotNone(scorer.loaded_model)
 
             result = scorer.score_route(
@@ -216,21 +243,34 @@ class TestCARTModelLoaderAndInference(unittest.TestCase):
                     unverified_incident_count=1,
                     average_incident_severity=4.5,
                     has_incident_data=True,
-                )
+                ),
+                route_coordinates=[
+                    Coordinates(latitude=11.0, longitude=76.95),
+                    Coordinates(latitude=11.02, longitude=76.97),
+                ],
             )
             self.assertEqual(result.scoring_mode, "ML")
+            self.assertEqual(result.model_version, "cart-test-v1")
             self.assertEqual(result.risk_level, "HIGH_RISK")
-            self.assertIsNotNone(result.risk_score)
-            self.assertIsNotNone(result.safety_score)
+            # Uncalibrated ML probabilities must NOT produce fake 0-100 scores
+            self.assertIsNone(result.risk_score)
+            self.assertIsNone(result.safety_score)
 
     def test_ml_inference_failure_falls_back_safely_without_fabricating_ml(self) -> None:
         scorer = SafetyScorer(enable_ml=False)
         broken_model = MagicMock(spec=DecisionTreeClassifier)
         broken_model.predict.side_effect = RuntimeError("Inference exploded")
 
-        scorer._model_result = MagicMock(model=broken_model)
+        scorer._model_result = MagicMock(
+            model=broken_model,
+            metadata=MagicMock(training_region_bbox=(10.9, 76.8, 11.1, 77.1), model_version="test"),
+        )
         result = scorer.score_route(
-            _make_assessment(incident_count=2, verified_incident_count=2, has_incident_data=True)
+            _make_assessment(incident_count=2, verified_incident_count=2, has_incident_data=True),
+            route_coordinates=[
+                Coordinates(latitude=11.0, longitude=76.95),
+                Coordinates(latitude=11.02, longitude=76.97),
+            ],
         )
         self.assertEqual(result.scoring_mode, "RULE_BASED")
         self.assertIsNotNone(result.safety_score)
