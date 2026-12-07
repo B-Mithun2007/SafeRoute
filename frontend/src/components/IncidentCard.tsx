@@ -1,11 +1,12 @@
 /**
  * IncidentCard Component
- * Displays community-reported safety hazards with severity indicators.
+ * Displays community-reported safety hazards with severity indicators
+ * and crisp typography in the Obsidian & Lumina design system.
  */
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Colors from '../constants/colors';
+import Theme from '../constants/theme';
 import { IncidentReport, IncidentCategory, IncidentSeverity } from '../types/incident';
 
 interface IncidentCardProps {
@@ -17,17 +18,17 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({ incident, onPress })
   const getCategoryIcon = (category: IncidentCategory): keyof typeof Ionicons.glyphMap => {
     switch (category) {
       case 'poor_lighting':
-        return 'flashlight-outline';
+        return 'flashlight';
       case 'harassment':
-        return 'hand-left-outline';
+        return 'hand-left';
       case 'isolated_road':
-        return 'walk-outline';
+        return 'walk';
       case 'suspicious_activity':
-        return 'eye-outline';
+        return 'eye';
       case 'unsafe_crowd':
-        return 'people-outline';
+        return 'people';
       default:
-        return 'alert-circle-outline';
+        return 'alert-circle';
     }
   };
 
@@ -35,24 +36,24 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({ incident, onPress })
     switch (severity) {
       case 'high':
         return {
-          bg: Colors.safetyRedBg,
-          text: Colors.safetyRed,
-          border: Colors.safetyRedBorder,
-          label: 'High Severity',
+          bg: Theme.colors.crimsonBg,
+          text: Theme.colors.crimson,
+          border: Theme.colors.crimsonBorder,
+          label: 'CRITICAL',
         };
       case 'medium':
         return {
-          bg: Colors.safetyYellowBg,
-          text: Colors.safetyYellow,
-          border: Colors.safetyYellowBorder,
-          label: 'Caution',
+          bg: Theme.colors.amberBg,
+          text: Theme.colors.amber,
+          border: Theme.colors.amberBorder,
+          label: 'CAUTION',
         };
       default:
         return {
-          bg: Colors.infoBg,
-          text: Colors.info,
-          border: '#BFDBFE',
-          label: 'Informational',
+          bg: Theme.colors.tealLight,
+          text: Theme.colors.teal,
+          border: Theme.colors.tealBorder,
+          label: 'INFORMATIONAL',
         };
     }
   };
@@ -64,63 +65,63 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({ incident, onPress })
       const diffMs = Date.now() - new Date(dateStr).getTime();
       const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
       if (diffHours < 1) return 'Just now';
-      if (diffHours === 1) return '1 hr ago';
-      if (diffHours < 24) return `${diffHours} hrs ago`;
+      if (diffHours === 1) return '1h ago';
+      if (diffHours < 24) return `${diffHours}h ago`;
       const diffDays = Math.floor(diffHours / 24);
-      return `${diffDays} d ago`;
+      return `${diffDays}d ago`;
     } catch {
-      return 'Recently';
+      return 'Recent';
     }
+  };
+
+  const formatCategoryName = (cat: string) => {
+    return cat
+      .split('_')
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
   };
 
   return (
     <TouchableOpacity
-      activeOpacity={onPress ? 0.8 : 1}
+      activeOpacity={onPress ? 0.82 : 1}
       onPress={onPress}
-      style={styles.card}
+      style={[styles.card, Theme.shadows.soft]}
     >
       <View style={styles.topRow}>
-        <View style={styles.iconCircle}>
-          <Ionicons
-            name={getCategoryIcon(incident.category)}
-            size={18}
-            color={Colors.primary}
-          />
+        <View style={styles.categoryBadge}>
+          <View style={styles.iconBox}>
+            <Ionicons
+              name={getCategoryIcon(incident.category)}
+              size={14}
+              color={severityConfig.text}
+            />
+          </View>
+          <Text style={styles.categoryText}>{formatCategoryName(incident.category)}</Text>
         </View>
 
-        <View style={styles.titleArea}>
-          <Text style={styles.categoryTitle}>{incident.categoryLabel}</Text>
-          {incident.locationName && (
-            <View style={styles.locationRow}>
-              <Ionicons name="location-outline" size={12} color={Colors.gray500} />
-              <Text style={styles.locationText}>{incident.locationName}</Text>
-            </View>
-          )}
-        </View>
-
-        <View
-          style={[
-            styles.severityPill,
-            { backgroundColor: severityConfig.bg, borderColor: severityConfig.border },
-          ]}
-        >
+        <View style={[styles.severityPill, { backgroundColor: severityConfig.bg, borderColor: severityConfig.border }]}>
           <Text style={[styles.severityText, { color: severityConfig.text }]}>
             {severityConfig.label}
           </Text>
         </View>
       </View>
 
-      <Text style={styles.description}>{incident.description}</Text>
+      <Text style={styles.description} numberOfLines={2}>
+        {incident.description}
+      </Text>
 
-      <View style={styles.footerRow}>
-        <View style={styles.metaItem}>
-          <Ionicons name="time-outline" size={13} color={Colors.gray400} />
-          <Text style={styles.metaText}>{formatTimeAgo(incident.reportedAt)}</Text>
+      <View style={styles.metaRow}>
+        <View style={styles.locationGroup}>
+          <Ionicons name="location-outline" size={13} color={Theme.colors.textMuted} style={{ marginRight: 4 }} />
+          <Text style={styles.locationText} numberOfLines={1}>
+            {incident.locationName || `${incident.latitude.toFixed(3)}, ${incident.longitude.toFixed(3)}`}
+          </Text>
         </View>
 
-        <Text style={styles.anonymousBadge}>
-          {incident.anonymous ? 'Anonymous Report' : 'Verified Community Member'}
-        </Text>
+        <View style={styles.timeGroup}>
+          <Ionicons name="time-outline" size={12} color={Theme.colors.textMuted} style={{ marginRight: 3 }} />
+          <Text style={styles.timeText}>{formatTimeAgo(incident.reportedAt)}</Text>
+        </View>
       </View>
     </TouchableOpacity>
   );
@@ -128,87 +129,80 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({ incident, onPress })
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: Colors.white,
-    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: Theme.radii.md,
     padding: 14,
-    marginBottom: 12,
     borderWidth: 1,
-    borderColor: Colors.gray200,
-    shadowColor: Colors.shadowColor,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+    borderColor: Theme.colors.borderCard,
+    marginBottom: 10,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 8,
   },
-  iconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.accentLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  titleArea: {
-    flex: 1,
-  },
-  categoryTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.gray900,
-  },
-  locationRow: {
+  categoryBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 2,
   },
-  locationText: {
-    fontSize: 11,
-    color: Colors.gray500,
-    marginLeft: 2,
+  iconBox: {
+    width: 24,
+    height: 24,
+    borderRadius: Theme.radii.xs,
+    backgroundColor: Theme.colors.canvasSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
+  },
+  categoryText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Theme.colors.textPrimary,
   },
   severityPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: Theme.radii.full,
     borderWidth: 1,
   },
   severityText: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.6,
   },
   description: {
-    fontSize: 13,
-    color: Colors.gray700,
+    fontSize: 12,
+    color: Theme.colors.textSecondary,
     lineHeight: 18,
     marginBottom: 10,
   },
-  footerRow: {
+  metaRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: Colors.gray100,
     paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: Theme.colors.borderLight,
   },
-  metaItem: {
+  locationGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    marginRight: 8,
+  },
+  locationText: {
+    fontSize: 11,
+    color: Theme.colors.textMuted,
+  },
+  timeGroup: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  metaText: {
+  timeText: {
     fontSize: 11,
-    color: Colors.gray400,
-    marginLeft: 4,
-  },
-  anonymousBadge: {
-    fontSize: 11,
-    color: Colors.gray500,
-    fontStyle: 'italic',
+    color: Theme.colors.textMuted,
+    fontWeight: '500',
   },
 });
 

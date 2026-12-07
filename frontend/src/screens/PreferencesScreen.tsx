@@ -1,7 +1,7 @@
 /**
  * PreferencesScreen
  * Personalized routing preferences (well-lit roads, public activity, incident avoidance,
- * safety vs travel time tradeoff).
+ * safety vs travel time tradeoff) styled in executive Obsidian & Lumina design.
  */
 import React, { useState } from 'react';
 import {
@@ -13,14 +13,19 @@ import {
   Switch,
   TouchableOpacity,
   Alert,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Colors from '../constants/colors';
+import Theme from '../constants/theme';
+import AtmosphericBackground from '../components/AtmosphericBackground';
 import Header from '../components/Header';
 import CustomButton from '../components/CustomButton';
 import { usePreferences } from '../context/PreferencesContext';
 
 export const PreferencesScreen = ({ navigation }: any) => {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 768;
+
   const { preferences, updatePreferences, resetToDefaults } = usePreferences();
   const [isSaving, setIsSaving] = useState(false);
 
@@ -42,7 +47,7 @@ export const PreferencesScreen = ({ navigation }: any) => {
         safetyPriority,
         autoNotifyContacts,
       });
-      Alert.alert('Preferences Saved', 'Your safe routing filters have been updated.', [
+      Alert.alert('Preferences Saved', 'Your safe routing telemetry filters have been updated.', [
         { text: 'OK', onPress: () => navigation.goBack() },
       ]);
     } catch {
@@ -55,319 +60,310 @@ export const PreferencesScreen = ({ navigation }: any) => {
   const priorityOptions = [
     {
       key: 'safety_first',
-      title: 'Safety First (Highest Priority)',
+      title: 'Safety First (Strict Corridor Mode)',
       desc: 'Routes stay strictly on well-lit boulevards with public surveillance, even if it adds 10-15 minutes.',
       icon: 'shield-checkmark',
     },
     {
       key: 'balanced',
-      title: 'Balanced Approach',
-      desc: 'Smart balance between travel duration and safety factors. Avoids known hazardous corridors.',
+      title: 'Balanced Optimization (Recommended)',
+      desc: 'Optimal tradeoff between duration and hazard avoidance. Bypasses verified high-risk corridors.',
       icon: 'scale-outline',
     },
     {
       key: 'fastest',
-      title: 'Shortest Route Priority',
-      desc: 'Prioritizes shortest travel time while providing safety warnings along the path.',
+      title: 'Shortest Duration Priority',
+      desc: 'Minimizes travel time while displaying real-time warning overlays on hazardous stretches.',
       icon: 'flash-outline',
     },
   ];
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <Header
-        title="Travel Safety Preferences"
-        subtitle="Customize how AI algorithms evaluate routes"
-        showBack
-        onBackPress={() => navigation.goBack()}
-      />
-
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Core Environmental Switches */}
-        <Text style={styles.sectionHeader}>Navigation Safeguards</Text>
-
-        <View style={styles.card}>
-          <View style={styles.switchRow}>
-            <View style={styles.switchTexts}>
-              <View style={styles.rowTitle}>
-                <Ionicons name="sunny" size={18} color={Colors.safetyYellow} />
-                <Text style={styles.switchTitle}>Prefer Well-Lit Roads</Text>
-              </View>
-              <Text style={styles.switchSub}>
-                Reroute away from paths with dim or broken street lighting after dusk.
-              </Text>
-            </View>
-            <Switch
-              value={preferWellLit}
-              onValueChange={setPreferWellLit}
-              trackColor={{ false: Colors.gray300, true: Colors.primaryLight }}
-              thumbColor={preferWellLit ? Colors.primary : Colors.white}
-            />
-          </View>
-
-          <View style={styles.divider} />
-
-          <View style={styles.switchRow}>
-            <View style={styles.switchTexts}>
-              <View style={styles.rowTitle}>
-                <Ionicons name="walk" size={18} color={Colors.primary} />
-                <Text style={styles.switchTitle}>Avoid Isolated Streets</Text>
-              </View>
-              <Text style={styles.switchSub}>
-                Prevent directions through narrow alleyways, empty industrial yards, or dead ends.
-              </Text>
-            </View>
-            <Switch
-              value={avoidIsolated}
-              onValueChange={setAvoidIsolated}
-              trackColor={{ false: Colors.gray300, true: Colors.primaryLight }}
-              thumbColor={avoidIsolated ? Colors.primary : Colors.white}
-            />
-          </View>
-
-          <View style={styles.divider} />
-
-          <View style={styles.switchRow}>
-            <View style={styles.switchTexts}>
-              <View style={styles.rowTitle}>
-                <Ionicons name="people" size={18} color={Colors.primary} />
-                <Text style={styles.switchTitle}>Prefer Public Activity</Text>
-              </View>
-              <Text style={styles.switchSub}>
-                Prioritize roads alongside open retail shops, transit hubs, and pedestrian foot traffic.
-              </Text>
-            </View>
-            <Switch
-              value={preferPublicActivity}
-              onValueChange={setPreferPublicActivity}
-              trackColor={{ false: Colors.gray300, true: Colors.primaryLight }}
-              thumbColor={preferPublicActivity ? Colors.primary : Colors.white}
-            />
-          </View>
-
-          <View style={styles.divider} />
-
-          <View style={styles.switchRow}>
-            <View style={styles.switchTexts}>
-              <View style={styles.rowTitle}>
-                <Ionicons name="warning" size={18} color={Colors.safetyRed} />
-                <Text style={styles.switchTitle}>Avoid Recent Incident Zones</Text>
-              </View>
-              <Text style={styles.switchSub}>
-                Exclude corridors with community hazard reports submitted in the last 48 hours.
-              </Text>
-            </View>
-            <Switch
-              value={avoidRecentIncidents}
-              onValueChange={setAvoidRecentIncidents}
-              trackColor={{ false: Colors.gray300, true: Colors.primaryLight }}
-              thumbColor={avoidRecentIncidents ? Colors.primary : Colors.white}
-            />
-          </View>
-        </View>
-
-        {/* Safety vs Duration Tradeoff Strategy */}
-        <Text style={styles.sectionHeader}>Optimization Strategy</Text>
-        <View style={styles.card}>
-          {priorityOptions.map((opt, idx) => {
-            const isSelected = safetyPriority === opt.key;
-            return (
-              <React.Fragment key={opt.key}>
-                {idx > 0 && <View style={styles.divider} />}
-                <TouchableOpacity
-                  style={[styles.priorityOption, isSelected && styles.selectedPriority]}
-                  onPress={() => setSafetyPriority(opt.key as any)}
-                  activeOpacity={0.8}
-                >
-                  <View style={[styles.priorityIconCircle, isSelected && styles.selectedPriorityIcon]}>
-                    <Ionicons
-                      name={opt.icon as any}
-                      size={18}
-                      color={isSelected ? Colors.white : Colors.primary}
-                    />
-                  </View>
-                  <View style={styles.priorityTexts}>
-                    <Text style={[styles.priorityTitle, isSelected && { color: Colors.primary }]}>
-                      {opt.title}
-                    </Text>
-                    <Text style={styles.priorityDesc}>{opt.desc}</Text>
-                  </View>
-                  <View style={[styles.radioCircle, isSelected && styles.selectedRadioCircle]}>
-                    {isSelected && <View style={styles.radioInner} />}
-                  </View>
-                </TouchableOpacity>
-              </React.Fragment>
-            );
-          })}
-        </View>
-
-        {/* Emergency Sharing Preference */}
-        <Text style={styles.sectionHeader}>Emergency Sharing</Text>
-        <View style={styles.card}>
-          <View style={styles.switchRow}>
-            <View style={styles.switchTexts}>
-              <Text style={styles.switchTitle}>Auto-Notify Trusted Contacts</Text>
-              <Text style={styles.switchSub}>
-                Automatically prompt to share live trip location with primary contact when traveling after 10 PM.
-              </Text>
-            </View>
-            <Switch
-              value={autoNotifyContacts}
-              onValueChange={setAutoNotifyContacts}
-              trackColor={{ false: Colors.gray300, true: Colors.primaryLight }}
-              thumbColor={autoNotifyContacts ? Colors.primary : Colors.white}
-            />
-          </View>
-        </View>
-
-        {/* Buttons */}
-        <CustomButton
-          title="Save Travel Preferences"
-          onPress={handleSave}
-          isLoading={isSaving}
-          size="large"
-          style={styles.saveBtn}
+    <AtmosphericBackground variant="canvas">
+      <SafeAreaView style={styles.safeArea}>
+        <Header
+          title="Telemetry & Safety Preferences"
+          subtitle="Configure how SafeRoute-AI algorithms rank pedestrian paths"
+          showBack
+          onBackPress={() => navigation.goBack()}
         />
 
-        <TouchableOpacity onPress={resetToDefaults} style={styles.resetBtn}>
-          <Text style={styles.resetText}>Reset All Filters to Recommended Defaults</Text>
-        </TouchableOpacity>
-      </ScrollView>
-    </SafeAreaView>
+        <ScrollView contentContainerStyle={[styles.scrollContent, isDesktop && styles.desktopScrollContent]}>
+          <View style={[styles.mainCard, isDesktop && styles.desktopMainCard, Theme.shadows.card]}>
+            {/* Algorithm Priority Segment */}
+            <Text style={styles.sectionHeader}>ALGORITHM ROUTING OPTIMIZATION</Text>
+            <View style={styles.priorityGroup}>
+              {priorityOptions.map((opt) => {
+                const isSelected = safetyPriority === opt.key;
+                return (
+                  <TouchableOpacity
+                    key={opt.key}
+                    style={[styles.priorityItem, isSelected && styles.priorityItemSelected]}
+                    onPress={() => setSafetyPriority(opt.key as any)}
+                    activeOpacity={0.8}
+                  >
+                    <View style={[styles.priorityIconBox, isSelected && styles.priorityIconBoxSelected]}>
+                      <Ionicons
+                        name={opt.icon as any}
+                        size={18}
+                        color={isSelected ? Theme.colors.teal : Theme.colors.textMuted}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.priorityTitle, isSelected && styles.priorityTitleSelected]}>
+                        {opt.title}
+                      </Text>
+                      <Text style={styles.priorityDesc}>{opt.desc}</Text>
+                    </View>
+                    <View style={[styles.radioOuter, isSelected && styles.radioOuterSelected]}>
+                      {isSelected && <View style={styles.radioInner} />}
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Environmental Factors Toggles */}
+            <Text style={[styles.sectionHeader, { marginTop: 24 }]}>ENVIRONMENTAL SAFETY PARAMETERS</Text>
+            <View style={styles.toggleList}>
+              <View style={styles.toggleRow}>
+                <View style={styles.toggleTexts}>
+                  <Text style={styles.toggleTitle}>Prioritize Continuous Lighting</Text>
+                  <Text style={styles.toggleDesc}>
+                    Favor streets with verified municipal street illumination coverage (above 80%).
+                  </Text>
+                </View>
+                <Switch
+                  value={preferWellLit}
+                  onValueChange={setPreferWellLit}
+                  trackColor={{ false: '#E2E8F0', true: Theme.colors.tealLight }}
+                  thumbColor={preferWellLit ? Theme.colors.teal : '#FFFFFF'}
+                />
+              </View>
+
+              <View style={styles.toggleRow}>
+                <View style={styles.toggleTexts}>
+                  <Text style={styles.toggleTitle}>Bypass Deserted Passages</Text>
+                  <Text style={styles.toggleDesc}>
+                    Avoid alleys, unmonitored pathways, and dead-end pedestrian stretches.
+                  </Text>
+                </View>
+                <Switch
+                  value={avoidIsolated}
+                  onValueChange={setAvoidIsolated}
+                  trackColor={{ false: '#E2E8F0', true: Theme.colors.tealLight }}
+                  thumbColor={avoidIsolated ? Theme.colors.teal : '#FFFFFF'}
+                />
+              </View>
+
+              <View style={styles.toggleRow}>
+                <View style={styles.toggleTexts}>
+                  <Text style={styles.toggleTitle}>Prefer Public Activity Hubs</Text>
+                  <Text style={styles.toggleDesc}>
+                    Route along open storefronts, transit stations, and active commercial areas.
+                  </Text>
+                </View>
+                <Switch
+                  value={preferPublicActivity}
+                  onValueChange={setPreferPublicActivity}
+                  trackColor={{ false: '#E2E8F0', true: Theme.colors.tealLight }}
+                  thumbColor={preferPublicActivity ? Theme.colors.teal : '#FFFFFF'}
+                />
+              </View>
+
+              <View style={styles.toggleRow}>
+                <View style={styles.toggleTexts}>
+                  <Text style={styles.toggleTitle}>Strict Recent Incident Avoidance</Text>
+                  <Text style={styles.toggleDesc}>
+                    Dynamically detour around corridors with hazard reports logged in the past 72h.
+                  </Text>
+                </View>
+                <Switch
+                  value={avoidRecentIncidents}
+                  onValueChange={setAvoidRecentIncidents}
+                  trackColor={{ false: '#E2E8F0', true: Theme.colors.tealLight }}
+                  thumbColor={avoidRecentIncidents ? Theme.colors.teal : '#FFFFFF'}
+                />
+              </View>
+
+              <View style={[styles.toggleRow, { borderBottomWidth: 0 }]}>
+                <View style={styles.toggleTexts}>
+                  <Text style={styles.toggleTitle}>Automated Distress Broadcast</Text>
+                  <Text style={styles.toggleDesc}>
+                    Notify designated emergency contacts when corridor risk exceeds critical thresholds.
+                  </Text>
+                </View>
+                <Switch
+                  value={autoNotifyContacts}
+                  onValueChange={setAutoNotifyContacts}
+                  trackColor={{ false: '#E2E8F0', true: Theme.colors.tealLight }}
+                  thumbColor={autoNotifyContacts ? Theme.colors.teal : '#FFFFFF'}
+                />
+              </View>
+            </View>
+
+            {/* Actions */}
+            <View style={styles.buttonDeck}>
+              <CustomButton
+                title="Save Routing Filters"
+                onPress={handleSave}
+                isLoading={isSaving}
+                iconName="checkmark-circle-outline"
+                size="large"
+                variant="teal"
+                style={{ flex: 1, marginRight: 10 }}
+              />
+              <CustomButton
+                title="Reset Defaults"
+                onPress={() => {
+                  resetToDefaults();
+                  setPreferWellLit(true);
+                  setAvoidIsolated(true);
+                  setPreferPublicActivity(true);
+                  setAvoidRecentIncidents(true);
+                  setSafetyPriority('safety_first');
+                  setAutoNotifyContacts(false);
+                }}
+                variant="outline"
+                size="large"
+              />
+            </View>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    </AtmosphericBackground>
   );
 };
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.surfaceMuted,
   },
   scrollContent: {
-    padding: 18,
-    paddingBottom: 40,
+    padding: 16,
+    alignItems: 'center',
+  },
+  desktopScrollContent: {
+    paddingVertical: 32,
+  },
+  mainCard: {
+    width: '100%',
+    maxWidth: 720,
+    backgroundColor: '#FFFFFF',
+    borderRadius: Theme.radii.lg,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderLight,
+  },
+  desktopMainCard: {
+    padding: 32,
   },
   sectionHeader: {
-    fontSize: 14,
+    fontSize: 11,
     fontWeight: '800',
-    color: Colors.gray900,
-    marginBottom: 10,
-    marginTop: 10,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    color: Theme.colors.textMuted,
+    letterSpacing: 1.1,
+    marginBottom: 12,
   },
-  card: {
-    backgroundColor: Colors.white,
-    borderRadius: 18,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginBottom: 16,
+  priorityGroup: {
+    marginBottom: 8,
+  },
+  priorityItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    borderRadius: Theme.radii.md,
     borderWidth: 1,
-    borderColor: Colors.gray200,
-    shadowColor: Colors.shadowColor,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
+    borderColor: Theme.colors.borderCard,
+    backgroundColor: Theme.colors.canvasSubtle,
+    marginBottom: 10,
   },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
+  priorityItemSelected: {
+    borderColor: Theme.colors.teal,
+    backgroundColor: Theme.colors.tealLight,
   },
-  switchTexts: {
-    flex: 1,
-    marginRight: 14,
-  },
-  rowTitle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  switchTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.gray900,
-    marginLeft: 6,
-  },
-  switchSub: {
-    fontSize: 12,
-    color: Colors.gray600,
-    marginTop: 4,
-    lineHeight: 16,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: Colors.gray100,
-  },
-  priorityOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  selectedPriority: {
-    backgroundColor: '#FAF5FF',
-    paddingHorizontal: 8,
-    marginHorizontal: -8,
-  },
-  priorityIconCircle: {
+  priorityIconBox: {
     width: 36,
     height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.accentLight,
+    borderRadius: Theme.radii.sm,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderLight,
   },
-  selectedPriorityIcon: {
-    backgroundColor: Colors.primary,
-  },
-  priorityTexts: {
-    flex: 1,
+  priorityIconBoxSelected: {
+    borderColor: Theme.colors.tealBorder,
+    backgroundColor: '#FFFFFF',
   },
   priorityTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: Colors.gray900,
+    color: Theme.colors.textPrimary,
+    marginBottom: 2,
+  },
+  priorityTitleSelected: {
+    color: Theme.colors.tealDark,
   },
   priorityDesc: {
-    fontSize: 11,
-    color: Colors.gray600,
-    marginTop: 2,
-    lineHeight: 15,
+    fontSize: 12,
+    color: Theme.colors.textSecondary,
+    lineHeight: 17,
   },
-  radioCircle: {
+  radioOuter: {
     width: 20,
     height: 20,
     borderRadius: 10,
-    borderWidth: 2,
-    borderColor: Colors.gray300,
+    borderWidth: 1.5,
+    borderColor: Theme.colors.borderCard,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 8,
+    marginLeft: 12,
   },
-  selectedRadioCircle: {
-    borderColor: Colors.primary,
+  radioOuterSelected: {
+    borderColor: Theme.colors.teal,
   },
   radioInner: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: Colors.primary,
+    backgroundColor: Theme.colors.teal,
   },
-  saveBtn: {
-    width: '100%',
-    marginTop: 10,
+  toggleList: {
+    backgroundColor: Theme.colors.canvasSubtle,
+    borderRadius: Theme.radii.md,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderCard,
   },
-  resetBtn: {
-    alignSelf: 'center',
-    marginTop: 14,
-    padding: 8,
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: Theme.colors.borderLight,
   },
-  resetText: {
-    fontSize: 12,
-    color: Colors.gray500,
-    fontWeight: '600',
+  toggleTexts: {
+    flex: 1,
+    marginRight: 16,
+  },
+  toggleTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Theme.colors.textPrimary,
+    marginBottom: 2,
+  },
+  toggleDesc: {
+    fontSize: 11,
+    color: Theme.colors.textSecondary,
+    lineHeight: 16,
+  },
+  buttonDeck: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 24,
   },
 });
 

@@ -2,13 +2,13 @@
  * MainTabNavigator
  * Responsive Application Shell:
  * - On Desktop/Tablet (width >= 768px):
- *   Renders an Obsidian Sidebar (260px) + full-bleed main content stage.
- *   The tab bar is hidden on desktop, and tab switching is driven seamlessly
- *   by the sidebar.
+ *   Renders the Obsidian Sidebar (268px) + spacious full-width workspace.
  * - On Mobile (width < 768px):
  *   Renders an ergonomic frosted bottom dock.
+ * - Tracks tab history so Spatial Navigator's Back button always returns
+ *   to the exact previous workspace tab.
  */
-import React from 'react';
+import React, { useRef, useCallback } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,16 +24,9 @@ import { MainTabParamList } from '../types/navigation';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
-// Wrapped screen components with individual Error Boundaries to prevent total screen blanking
 const SafeHomeScreen = (props: any) => (
   <ErrorBoundary fallbackTitle="Command Center Error">
     <HomeScreen {...props} />
-  </ErrorBoundary>
-);
-
-const SafeMapScreen = (props: any) => (
-  <ErrorBoundary fallbackTitle="Spatial Navigator Error">
-    <MapScreen {...props} />
   </ErrorBoundary>
 );
 
@@ -59,9 +52,43 @@ export const MainTabNavigator = ({ navigation }: any) => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
 
+  // Track last visited non-map tab so MapTab Back always returns cleanly
+  const lastNonMapTabRef = useRef<keyof MainTabParamList>('HomeTab');
+  const activeTabRef = useRef<keyof MainTabParamList>('HomeTab');
+
+  const handleStateChange = useCallback((state: any) => {
+    const currentName = state?.routes?.[state.index]?.name as keyof MainTabParamList | undefined;
+    if (!currentName) return;
+    if (activeTabRef.current !== currentName) {
+      if (activeTabRef.current !== 'MapTab') {
+        lastNonMapTabRef.current = activeTabRef.current;
+      }
+      activeTabRef.current = currentName;
+    }
+  }, []);
+
+  const renderMapScreen = useCallback(
+    (props: any) => (
+      <ErrorBoundary fallbackTitle="Spatial Navigator Error">
+        <MapScreen
+          {...props}
+          onBackFromTab={() => {
+            const target = lastNonMapTabRef.current || 'HomeTab';
+            props.navigation.navigate(target);
+          }}
+        />
+      </ErrorBoundary>
+    ),
+    []
+  );
+
   return (
     <View style={styles.shellContainer}>
       <Tab.Navigator
+        backBehavior="history"
+        screenListeners={{
+          state: (e) => handleStateChange((e.data as any)?.state),
+        }}
         tabBar={(props) => {
           if (isDesktop) {
             const currentRoute = props.state.routes[props.state.index]?.name || 'HomeTab';
@@ -74,7 +101,7 @@ export const MainTabNavigator = ({ navigation }: any) => {
             );
           }
 
-          // Custom Mobile Dock (only rendered when screen width < 768px)
+          // Custom Mobile Dock
           return (
             <View style={styles.mobileDockContainer}>
               <View style={styles.mobileDock}>
@@ -87,7 +114,7 @@ export const MainTabNavigator = ({ navigation }: any) => {
                       iconName = isFocused ? 'grid' : 'grid-outline';
                       break;
                     case 'MapTab':
-                      iconName = isFocused ? 'map' : 'map-outline';
+                      iconName = isFocused ? 'navigate' : 'navigate-outline';
                       break;
                     case 'ReportsTab':
                       iconName = isFocused ? 'warning' : 'warning-outline';
@@ -111,7 +138,7 @@ export const MainTabNavigator = ({ navigation }: any) => {
                       <Ionicons
                         name={iconName}
                         size={20}
-                        color={isFocused ? Theme.colors.teal : Theme.colors.textMuted}
+                        color={isFocused ? Theme.colors.teal : Theme.colors.textInverseMuted}
                       />
                     </View>
                   );
@@ -127,7 +154,7 @@ export const MainTabNavigator = ({ navigation }: any) => {
         }}
       >
         <Tab.Screen name="HomeTab" component={SafeHomeScreen} />
-        <Tab.Screen name="MapTab" component={SafeMapScreen} />
+        <Tab.Screen name="MapTab" children={renderMapScreen} />
         <Tab.Screen name="ReportsTab" component={SafeIncidentReportScreen} />
         <Tab.Screen name="SafetyTab" component={SafeHeatmapScreen} />
         <Tab.Screen name="ProfileTab" component={SafeProfileScreen} />
@@ -161,7 +188,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    backgroundColor: 'rgba(9, 13, 22, 0.92)',
+    backgroundColor: 'rgba(8, 12, 21, 0.94)',
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: Theme.radii.full,
@@ -169,9 +196,9 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
-    shadowColor: '#090D16',
+    shadowColor: '#080C15',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.28,
     shadowRadius: 16,
     elevation: 8,
   },
@@ -183,9 +210,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   activeDockItem: {
-    backgroundColor: 'rgba(13, 148, 136, 0.15)',
+    backgroundColor: 'rgba(13, 148, 136, 0.18)',
     borderWidth: 1,
-    borderColor: 'rgba(13, 148, 136, 0.3)',
+    borderColor: 'rgba(13, 148, 136, 0.4)',
   },
 });
 

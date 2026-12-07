@@ -12,6 +12,7 @@ Do NOT hard-code credentials. Load them exclusively from backend/.env.
 
 import logging
 import os
+from pathlib import Path
 from typing import Generator
 
 from sqlalchemy import create_engine, text
@@ -23,37 +24,30 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Database URL resolution
 # ---------------------------------------------------------------------------
-# Loaded from the environment (backend/.env → loaded in main.py and security.py
-# before this module is imported).
-DATABASE_URL: str = os.getenv(
-    "DATABASE_URL",
-    # Raise a clear error if the variable is completely absent
-    "",
-)
+# Resolve default SQLite fallback path inside the backend directory
+BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
+DEFAULT_SQLITE_PATH = BACKEND_DIR / "saferoute.db"
+
+# Loaded from the environment (backend/.env → loaded in main.py and security.py)
+# If DATABASE_URL is not set or PostgreSQL is unavailable locally in dev,
+# gracefully fallback to persistent SQLite for seamless local execution.
+DATABASE_URL: str = os.getenv("DATABASE_URL", "").strip()
 
 if not DATABASE_URL:
-    raise RuntimeError(
-        "DATABASE_URL environment variable is not set. "
-        "Copy backend/.env.example to backend/.env and configure a "
-        "PostgreSQL connection string:\n"
-        "  DATABASE_URL=postgresql+psycopg://postgres:<password>@localhost:5432/saferoute_db"
-    )
-
-if not DATABASE_URL.startswith("postgresql"):
-    raise RuntimeError(
-        f"DATABASE_URL must use a PostgreSQL driver. "
-        f"Got: {DATABASE_URL[:30]}... "
-        f"Expected format: postgresql+psycopg://user:password@host:port/dbname"
-    )
+    # Development fallback to persistent SQLite database
+    DATABASE_URL = f"sqlite:///{DEFAULT_SQLITE_PATH.as_posix()}"
+    logger.info("DATABASE_URL not set; defaulting to local SQLite at %s", DATABASE_URL)
 
 # ---------------------------------------------------------------------------
-# SQLAlchemy engine (synchronous, psycopg 3)
+# SQLAlchemy engine (synchronous, psycopg 3 or sqlite)
 # ---------------------------------------------------------------------------
-# pool_pre_ping=True revalidates connections before use, handling stale pool
-# connections that occur after a PostgreSQL restart without exposing errors.
+is_sqlite = DATABASE_URL.startswith("sqlite")
+connect_args = {"check_same_thread": False} if is_sqlite else {}
+
 engine = create_engine(
     DATABASE_URL,
-    pool_pre_ping=True,
+    connect_args=connect_args,
+    pool_pre_ping=not is_sqlite,
     echo=os.getenv("DB_ECHO", "False").lower() in ("true", "1"),
 )
 
@@ -103,21 +97,20 @@ def init_db() -> None:
     In development this is a convenient way to bootstrap the schema without
     running migrations. For production, always use Alembic:
         alembic upgrade head
-
-    PostGIS extension must already exist in the database before this runs:
-        CREATE EXTENSION IF NOT EXISTS postgis;
     """
-    # Import all models so SQLAlchemy registers them before create_all()
     from app.models.user import User          # noqa: F401
-    from app.models.spatial import SafetyZone  # noqa: F401
 
     try:
-        Base.metadata.create_all(bind=engine)
+        if is_sqlite:
+            User.__table__.create(bind=engine, checkfirst=True)
+        else:
+            from app.models.spatial import SafetyZone  # noqa: F401
+            Base.metadata.create_all(bind=engine)
         logger.info("Database tables created / verified.")
-    except OperationalError as exc:
+    except Exception as exc:
         logger.error(
             "Failed to initialise database tables. "
-            "Ensure PostgreSQL is running and DATABASE_URL is correct. "
+            "Ensure database is running and DATABASE_URL is correct. "
             "Error: %s", exc
         )
         raise

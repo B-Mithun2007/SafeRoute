@@ -4,9 +4,45 @@
  */
 import { apiClient } from './api';
 import { Config } from '../constants/config';
+import { getConfirmedRouteOrigin } from './locationBridge';
 import { Coordinates, RouteOption, RouteEvaluationRequest } from '../types/route';
 
 export const RouteService = {
+  /**
+   * Retrieves confirmed origin coordinates `{ latitude, longitude }` from shared
+   * location state ONLY when real GPS status === 'confirmed', or returns null.
+   */
+  getConfirmedOriginCoordinates(): Coordinates | null {
+    const confirmed = getConfirmedRouteOrigin();
+    if (!confirmed) return null;
+    return {
+      latitude: confirmed.originLatitude,
+      longitude: confirmed.originLongitude,
+    };
+  },
+
+  /**
+   * Convenience wrapper for backend route evaluation that automatically uses
+   * the confirmed current GPS location as `origin`. Rejects if GPS is unconfirmed.
+   */
+  async evaluateFromConfirmedOrigin(
+    destination: Coordinates,
+    travelMode: 'walking' | 'bicycling' | 'driving' = 'walking',
+    preferences?: RouteEvaluationRequest['preferences']
+  ): Promise<{ routes: RouteOption[]; isMock: boolean }> {
+    const confirmedOrigin = this.getConfirmedOriginCoordinates();
+    if (!confirmedOrigin) {
+      throw new Error(
+        'Cannot evaluate route from current location: GPS coordinates are not confirmed yet.'
+      );
+    }
+    return this.evaluateRoutes({
+      origin: confirmedOrigin,
+      destination,
+      travelMode,
+      preferences,
+    });
+  },
   /**
    * Request alternative routes evaluated for personal safety.
    */
@@ -35,8 +71,12 @@ export const RouteService = {
       }));
       return { routes, isMock: false };
     } catch (error: any) {
-      if (Config.AUTO_FALLBACK_TO_MOCK && (error.isNetworkError || error.status === 404)) {
-        console.warn('[RouteService] Real backend routing unavailable. Using development sample routes.');
+      if (
+        error?.status === 404 ||
+        error?.isNetworkError ||
+        Config.AUTO_FALLBACK_TO_MOCK
+      ) {
+        console.warn('[RouteService] Backend routing endpoint unavailable. Returning clearly labelled sample corridors.');
         return {
           routes: this._generateSampleRoutes(request.origin, request.destination),
           isMock: true,

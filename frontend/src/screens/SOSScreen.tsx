@@ -2,6 +2,7 @@
  * SOSScreen
  * Dedicated emergency assistance screen featuring prominent SOS trigger with accidental-activation safeguards,
  * verified contact alert dispatcher, live location sharing toggle, and instant helpline dialing.
+ * Redesigned in executive Obsidian & Lumina with emergency beacon glowing aura.
  */
 import React, { useState, useEffect } from 'react';
 import {
@@ -14,17 +15,24 @@ import {
   Modal,
   Alert,
   Switch,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Colors from '../constants/colors';
+import Theme from '../constants/theme';
+import AtmosphericBackground from '../components/AtmosphericBackground';
 import Header from '../components/Header';
 import CustomButton from '../components/CustomButton';
 import EmergencyService from '../services/emergencyService';
 import { useLocation } from '../context/LocationContext';
+import { formatCoordinates } from '../services/locationBridge';
+import LocationStatusBanner from '../components/LocationStatusBanner';
 import { EmergencyContact } from '../types/user';
 
 export const SOSScreen = ({ navigation }: any) => {
-  const { currentLocation, currentAddress, hasPermission } = useLocation();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 768;
+
+  const { currentLocation, isConfirmed } = useLocation();
 
   const [contacts, setContacts] = useState<EmergencyContact[]>([]);
   const [isLocationSharingActive, setIsLocationSharingActive] = useState<boolean>(false);
@@ -62,7 +70,6 @@ export const SOSScreen = ({ navigation }: any) => {
   };
 
   const handleCallHelpline = () => {
-    // 911 or localized women's emergency helpline (1091 in India, 911 in US)
     EmergencyService.dialNumber('911');
   };
 
@@ -71,535 +78,434 @@ export const SOSScreen = ({ navigation }: any) => {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <Header
-        title="Emergency SOS Assistance"
-        subtitle="Immediate safety response & contact alerts"
-        showBack
-        onBackPress={() => navigation.goBack()}
-      />
+    <AtmosphericBackground variant="obsidian">
+      <SafeAreaView style={styles.safeArea}>
+        <Header
+          title="Emergency Distress Dispatch"
+          subtitle="Real-time location transmission & rapid SOS"
+          showBack
+          onBackPress={() => navigation.goBack()}
+          badge="24/7 ACTIVE"
+          badgeType="safe"
+        />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Prominent SOS Activation Center */}
-        <View style={styles.sosCenterCard}>
-          <Text style={styles.sosWarning}>PRESS FOR EMERGENCY ASSISTANCE</Text>
-          <Text style={styles.sosSubWarning}>
-            Dual-confirmation safeguard prevents accidental activation
-          </Text>
-
-          <TouchableOpacity
-            style={styles.sosMainButton}
-            activeOpacity={0.85}
-            onPress={() => setShowConfirmModal(true)}
-          >
-            <View style={styles.sosInnerCircle}>
-              <Ionicons name="alert" size={46} color={Colors.white} />
-              <Text style={styles.sosButtonText}>SOS</Text>
+        <ScrollView contentContainerStyle={[styles.scrollContent, isDesktop && styles.desktopScrollContent]}>
+          <View style={[styles.mainContainer, isDesktop && styles.desktopContainer]}>
+            {/* Live GPS Telemetry Strip */}
+            <View style={{ marginBottom: 20 }}>
+              <LocationStatusBanner />
+              {isConfirmed && currentLocation && (
+                <Text style={[styles.coordText, { marginTop: 6, marginLeft: 4 }]}>
+                  Confirmed SOS Broadcast Coordinates: {formatCoordinates(currentLocation.latitude, currentLocation.longitude, 5)}
+                </Text>
+              )}
             </View>
-          </TouchableOpacity>
 
-          <Text style={styles.sosTapNotice}>Tap button to prepare emergency broadcast</Text>
-        </View>
-
-        {/* Live Status Banner after alert */}
-        {alertSuccessPayload && (
-          <View style={styles.dispatchedBanner}>
-            <Ionicons name="checkmark-circle" size={24} color={Colors.safetyGreen} />
-            <View style={styles.dispatchedTexts}>
-              <Text style={styles.dispatchedTitle}>Emergency Alert Broadcasted</Text>
-              <Text style={styles.dispatchedSub}>
-                Logged at {alertSuccessPayload.timestamp}. Prepared SMS payload for {contacts.length} trusted contacts.
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {/* Current Location & Sharing Status */}
-        <View style={styles.card}>
-          <View style={styles.locationHeaderRow}>
-            <View style={styles.locationTitleRow}>
-              <Ionicons name="location" size={18} color={Colors.primary} />
-              <Text style={styles.cardTitle}>Live Location Status</Text>
-            </View>
-            <View
-              style={[
-                styles.liveStatusBadge,
-                isLocationSharingActive ? styles.liveStatusActive : styles.liveStatusInactive,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.liveStatusText,
-                  isLocationSharingActive ? { color: Colors.safetyGreen } : { color: Colors.gray500 },
-                ]}
+            {/* Central Giant SOS Beacon Trigger */}
+            <View style={styles.sosBeaconWrapper}>
+              <View style={styles.outerGlowRing} />
+              <View style={styles.middleGlowRing} />
+              <TouchableOpacity
+                style={[styles.sosMainButton, Theme.shadows.glowSOS]}
+                activeOpacity={0.85}
+                onPress={() => setShowConfirmModal(true)}
               >
-                {isLocationSharingActive ? 'SHARING ACTIVE' : 'SHARING IDLE'}
-              </Text>
+                <Ionicons name="alert" size={48} color="#FFFFFF" />
+                <Text style={styles.sosButtonLabel}>BROADCAST SOS</Text>
+                <Text style={styles.sosButtonHint}>TAP TO INITIATE</Text>
+              </TouchableOpacity>
             </View>
-          </View>
 
-          <Text style={styles.addressDisplay} numberOfLines={2}>
-            {currentAddress}
-          </Text>
-
-          {hasPermission === false && (
-            <Text style={styles.permWarning}>
-              GPS permission is not enabled. Sharing accuracy will be limited until permission is granted.
-            </Text>
-          )}
-
-          <View style={styles.divider} />
-
-          <View style={styles.toggleRow}>
-            <View style={{ flex: 1, marginRight: 10 }}>
-              <Text style={styles.toggleTitle}>Share Live Coordinates</Text>
-              <Text style={styles.toggleSub}>
-                Transmit live GPS coordinates to primary emergency contact
-              </Text>
-            </View>
-            <Switch
-              value={isLocationSharingActive}
-              onValueChange={setIsLocationSharingActive}
-              trackColor={{ false: Colors.gray300, true: Colors.safetyGreenBorder }}
-              thumbColor={isLocationSharingActive ? Colors.safetyGreen : Colors.white}
-            />
-          </View>
-        </View>
-
-        {/* Direct Helpline Buttons */}
-        <View style={styles.helplineRow}>
-          <TouchableOpacity
-            style={[styles.helplineBtn, { backgroundColor: Colors.sosRed }]}
-            activeOpacity={0.8}
-            onPress={handleCallHelpline}
-          >
-            <Ionicons name="call" size={20} color={Colors.white} />
-            <View style={styles.helplineTexts}>
-              <Text style={styles.helplineTitle}>Dial 911 / Police</Text>
-              <Text style={styles.helplineSub}>Immediate emergency call</Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.helplineBtn, { backgroundColor: Colors.primaryDark }]}
-            activeOpacity={0.8}
-            onPress={() => EmergencyService.dialNumber('1091')}
-          >
-            <Ionicons name="shield-half" size={20} color={Colors.white} />
-            <View style={styles.helplineTexts}>
-              <Text style={styles.helplineTitle}>Women's Helpline</Text>
-              <Text style={styles.helplineSub}>National safety support</Text>
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        {/* Emergency Contacts List */}
-        <View style={styles.card}>
-          <View style={styles.contactsHeaderRow}>
-            <Text style={styles.cardTitle}>Trusted Emergency Contacts</Text>
-            <TouchableOpacity
-              onPress={() =>
-                Alert.alert(
-                  'Add Contact',
-                  'To add additional contacts, visit your Profile & Settings screen.'
-                )
-              }
-            >
-              <Text style={styles.manageLink}>Manage</Text>
-            </TouchableOpacity>
-          </View>
-
-          {contacts.map((contact, idx) => (
-            <View key={contact.id}>
-              {idx > 0 && <View style={styles.divider} />}
-              <View style={styles.contactItem}>
-                <View style={styles.contactAvatar}>
-                  <Text style={styles.avatarLetter}>{contact.name.charAt(0)}</Text>
+            {/* Success Dispatch Banner */}
+            {alertSuccessPayload && (
+              <View style={[styles.successBanner, Theme.shadows.card]}>
+                <Ionicons name="checkmark-circle" size={24} color={Theme.colors.emerald} style={{ marginRight: 12 }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.successTitle}>Distress Broadcast Dispatched</Text>
+                  <Text style={styles.successSub}>{alertSuccessPayload.message}</Text>
+                  <Text style={styles.successTime}>Logged at {alertSuccessPayload.timestamp}</Text>
                 </View>
+              </View>
+            )}
 
-                <View style={styles.contactTexts}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Text style={styles.contactName}>{contact.name}</Text>
-                    {contact.isPrimary && (
-                      <View style={styles.primaryBadge}>
-                        <Text style={styles.primaryBadgeText}>Primary</Text>
-                      </View>
-                    )}
-                  </View>
-                  <Text style={styles.contactPhone}>{contact.phone}</Text>
-                </View>
-
-                <TouchableOpacity
-                  style={styles.callIconBtn}
-                  onPress={() => handleCallContact(contact.phone)}
-                >
-                  <Ionicons name="call" size={18} color={Colors.primary} />
-                </TouchableOpacity>
+            {/* Emergency Helplines Quick Action */}
+            <View style={[styles.helplineCard, Theme.shadows.card]}>
+              <View style={styles.helplineHeader}>
+                <Ionicons name="call" size={18} color={Theme.colors.crimson} style={{ marginRight: 8 }} />
+                <Text style={styles.helplineTitle}>Immediate National Helplines</Text>
+              </View>
+              <View style={styles.helplineButtonsRow}>
+                <CustomButton
+                  title="Call 911 (Police / EMS)"
+                  onPress={handleCallHelpline}
+                  variant="danger"
+                  iconName="call"
+                  size="medium"
+                  style={{ flex: 1, marginRight: 8 }}
+                />
+                <CustomButton
+                  title="Emergency Transit"
+                  onPress={() => EmergencyService.dialNumber('1091')}
+                  variant="secondary"
+                  iconName="shield-checkmark"
+                  size="medium"
+                  style={{ flex: 1 }}
+                />
               </View>
             </View>
-          ))}
-        </View>
-      </ScrollView>
 
-      {/* Confirmation Safeguard Modal to prevent accidental triggers */}
-      <Modal visible={showConfirmModal} transparent animationType="fade">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalAlertIcon}>
-              <Ionicons name="warning" size={36} color={Colors.sosRed} />
-            </View>
-            <Text style={styles.modalTitle}>Confirm Emergency Broadcast</Text>
-            <Text style={styles.modalBody}>
-              Are you sure you want to trigger the SOS alert? This will log an emergency broadcast and transmit your current coordinates to your trusted contacts:
-            </Text>
+            {/* Designated Trusted Emergency Contacts */}
+            <View style={[styles.contactsCard, Theme.shadows.card]}>
+              <View style={styles.contactsHeaderRow}>
+                <Text style={styles.contactsTitle}>Designated Safety Contacts ({contacts.length})</Text>
+                <Text style={styles.contactsHint}>Notified on SOS</Text>
+              </View>
 
-            <View style={styles.modalContactsBox}>
-              {contacts.map((c) => (
-                <Text key={c.id} style={styles.modalContactItem}>
-                  • {c.name} ({c.phone})
+              {contacts.length === 0 ? (
+                <Text style={styles.noContactsText}>
+                  No contacts registered yet. Add them in Security & Profile.
                 </Text>
-              ))}
-            </View>
-
-            <View style={styles.modalButtonsRow}>
-              <CustomButton
-                title="Cancel"
-                variant="outline"
-                onPress={() => setShowConfirmModal(false)}
-                style={{ flex: 1, marginRight: 8 }}
-              />
-              <CustomButton
-                title="Send SOS Now"
-                variant="danger"
-                onPress={handleTriggerSOS}
-                isLoading={isDispatching}
-                style={{ flex: 1, marginLeft: 8 }}
-              />
+              ) : (
+                contacts.map((contact) => (
+                  <View key={contact.id} style={styles.contactItem}>
+                    <View style={styles.contactAvatar}>
+                      <Text style={styles.contactInitial}>{contact.name.charAt(0)}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.contactName}>{contact.name}</Text>
+                      <Text style={styles.contactPhone}>{contact.phone} • {contact.relationship}</Text>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.callIconBtn}
+                      onPress={() => handleCallContact(contact.phone)}
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons name="call" size={16} color={Theme.colors.teal} />
+                    </TouchableOpacity>
+                  </View>
+                ))
+              )}
             </View>
           </View>
-        </View>
-      </Modal>
-    </SafeAreaView>
+        </ScrollView>
+
+        {/* Dual Confirmation Modal to Prevent Accidental Triggering */}
+        <Modal
+          visible={showConfirmModal}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setShowConfirmModal(false)}
+        >
+          <View style={styles.modalBackdrop}>
+            <View style={[styles.modalCard, Theme.shadows.floating]}>
+              <View style={styles.modalAlertIcon}>
+                <Ionicons name="warning" size={32} color={Theme.colors.crimson} />
+              </View>
+              <Text style={styles.modalTitle}>Confirm Emergency SOS</Text>
+              <Text style={styles.modalDesc}>
+                This will immediately transmit your high-accuracy GPS coordinates and an urgent SMS distress signal to all designated contacts and log a safety emergency.
+              </Text>
+
+              <View style={styles.modalActions}>
+                <CustomButton
+                  title="Transmit SOS Alert"
+                  onPress={handleTriggerSOS}
+                  isLoading={isDispatching}
+                  variant="danger"
+                  size="large"
+                  style={{ width: '100%', marginBottom: 10 }}
+                />
+                <CustomButton
+                  title="Cancel & Dismiss"
+                  onPress={() => setShowConfirmModal(false)}
+                  variant="outline"
+                  size="large"
+                  style={{ width: '100%' }}
+                />
+              </View>
+            </View>
+          </View>
+        </Modal>
+      </SafeAreaView>
+    </AtmosphericBackground>
   );
 };
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.surfaceMuted,
   },
   scrollContent: {
-    padding: 18,
-    paddingBottom: 40,
-  },
-  sosCenterCard: {
-    backgroundColor: Colors.white,
-    borderRadius: 22,
-    padding: 24,
-    alignItems: 'center',
-    marginBottom: 16,
-    borderWidth: 2,
-    borderColor: '#FECACA',
-    shadowColor: Colors.sosRed,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
-    elevation: 4,
-  },
-  sosWarning: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: Colors.sosRed,
-    letterSpacing: 0.8,
-  },
-  sosSubWarning: {
-    fontSize: 11,
-    color: Colors.gray500,
-    marginTop: 2,
-    marginBottom: 20,
-    textAlign: 'center',
-  },
-  sosMainButton: {
-    width: 130,
-    height: 130,
-    borderRadius: 65,
-    backgroundColor: 'rgba(220, 38, 38, 0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  sosInnerCircle: {
-    width: 104,
-    height: 104,
-    borderRadius: 52,
-    backgroundColor: Colors.sosRed,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: Colors.sosRed,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  sosButtonText: {
-    color: Colors.white,
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: 1,
-    marginTop: 2,
-  },
-  sosTapNotice: {
-    fontSize: 12,
-    color: Colors.gray500,
-    fontWeight: '500',
-  },
-  dispatchedBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.safetyGreenBg,
-    borderColor: Colors.safetyGreenBorder,
-    borderWidth: 1.5,
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 16,
-  },
-  dispatchedTexts: {
-    marginLeft: 10,
-    flex: 1,
-  },
-  dispatchedTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.safetyGreen,
-  },
-  dispatchedSub: {
-    fontSize: 11,
-    color: Colors.gray700,
-    marginTop: 2,
-    lineHeight: 15,
-  },
-  card: {
-    backgroundColor: Colors.white,
-    borderRadius: 18,
     padding: 16,
-    marginBottom: 16,
+    alignItems: 'center',
+  },
+  desktopScrollContent: {
+    paddingVertical: 32,
+  },
+  mainContainer: {
+    width: '100%',
+    maxWidth: 680,
+  },
+  desktopContainer: {
+    maxWidth: 720,
+  },
+  telemetryCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: Theme.radii.lg,
+    padding: 18,
+    marginBottom: 24,
     borderWidth: 1,
-    borderColor: Colors.gray200,
-    shadowColor: Colors.shadowColor,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
+    borderColor: Theme.colors.borderCard,
   },
-  locationHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  locationTitleRow: {
+  telemetryTop: {
     flexDirection: 'row',
     alignItems: 'center',
+    marginBottom: 6,
   },
-  cardTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.gray900,
-    marginLeft: 6,
+  pulseContainer: {
+    width: 10,
+    height: 10,
+    position: 'relative',
+    marginRight: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  liveStatusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
+  pulsePing: {
+    position: 'absolute',
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: 'rgba(220, 38, 38, 0.4)',
   },
-  liveStatusActive: {
-    backgroundColor: Colors.safetyGreenBg,
+  pulseCore: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: Theme.colors.crimson,
   },
-  liveStatusInactive: {
-    backgroundColor: Colors.gray100,
-  },
-  liveStatusText: {
+  telemetryLabel: {
     fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 0.5,
+    color: Theme.colors.crimson,
+    letterSpacing: 1,
   },
-  addressDisplay: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.gray800,
-    marginVertical: 4,
-  },
-  permWarning: {
-    fontSize: 11,
-    color: Colors.safetyRed,
-    marginTop: 4,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: Colors.gray100,
-    marginVertical: 12,
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  toggleTitle: {
-    fontSize: 13,
+  addressText: {
+    fontSize: 14,
     fontWeight: '700',
-    color: Colors.gray900,
+    color: Theme.colors.textPrimary,
+    marginBottom: 4,
   },
-  toggleSub: {
+  coordText: {
     fontSize: 11,
-    color: Colors.gray500,
+    fontWeight: '600',
+    color: Theme.colors.cyanDark,
+  },
+  sosBeaconWrapper: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: 20,
+    position: 'relative',
+  },
+  outerGlowRing: {
+    position: 'absolute',
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+    backgroundColor: 'rgba(220, 38, 38, 0.08)',
+  },
+  middleGlowRing: {
+    position: 'absolute',
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: 'rgba(220, 38, 38, 0.16)',
+  },
+  sosMainButton: {
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    backgroundColor: Theme.colors.crimson,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 4,
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+  },
+  sosButtonLabel: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: 1,
+    marginTop: 6,
+  },
+  sosButtonHint: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: 'rgba(255, 255, 255, 0.8)',
+    letterSpacing: 0.8,
     marginTop: 2,
   },
-  helplineRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 16,
-  },
-  helplineBtn: {
-    flex: 1,
+  successBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 16,
-    shadowColor: Colors.black,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 5,
-    elevation: 3,
+    backgroundColor: Theme.colors.emeraldBg,
+    borderRadius: Theme.radii.lg,
+    padding: 16,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: Theme.colors.emeraldBorder,
   },
-  helplineTexts: {
-    marginLeft: 8,
-    flex: 1,
+  successTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Theme.colors.emerald,
+    marginBottom: 2,
+  },
+  successSub: {
+    fontSize: 12,
+    color: Theme.colors.textSecondary,
+    lineHeight: 16,
+  },
+  successTime: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: Theme.colors.textMuted,
+    marginTop: 4,
+  },
+  helplineCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: Theme.radii.lg,
+    padding: 18,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderCard,
+  },
+  helplineHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14,
   },
   helplineTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: Colors.white,
+    color: Theme.colors.textPrimary,
+    letterSpacing: -0.2,
   },
-  helplineSub: {
-    fontSize: 10,
-    color: 'rgba(255, 255, 255, 0.8)',
-    marginTop: 1,
+  helplineButtonsRow: {
+    flexDirection: 'row',
+  },
+  contactsCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: Theme.radii.lg,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderCard,
   },
   contactsHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 12,
   },
-  manageLink: {
+  contactsTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Theme.colors.textPrimary,
+  },
+  contactsHint: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Theme.colors.teal,
+  },
+  noContactsText: {
     fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
+    color: Theme.colors.textMuted,
+    fontStyle: 'italic',
+    paddingVertical: 10,
   },
   contactItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 6,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: Theme.colors.borderLight,
   },
   contactAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.accentLight,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Theme.colors.tealLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
+    borderWidth: 1,
+    borderColor: Theme.colors.tealBorder,
   },
-  avatarLetter: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.primary,
-  },
-  contactTexts: {
-    flex: 1,
+  contactInitial: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Theme.colors.teal,
   },
   contactName: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.gray900,
-  },
-  primaryBadge: {
-    backgroundColor: Colors.safetyGreenBg,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 6,
-    marginLeft: 6,
-  },
-  primaryBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: Colors.safetyGreen,
+    color: Theme.colors.textPrimary,
   },
   contactPhone: {
     fontSize: 11,
-    color: Colors.gray500,
-    marginTop: 2,
+    color: Theme.colors.textSecondary,
+    marginTop: 1,
   },
   callIconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: Colors.gray100,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Theme.colors.canvasSubtle,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: Theme.colors.borderLight,
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    alignItems: 'center',
+    backgroundColor: 'rgba(8, 12, 21, 0.75)',
     justifyContent: 'center',
-    padding: 24,
+    alignItems: 'center',
+    padding: 20,
   },
   modalCard: {
-    backgroundColor: Colors.white,
-    borderRadius: 22,
-    padding: 24,
-    alignItems: 'center',
     width: '100%',
+    maxWidth: 440,
+    backgroundColor: '#FFFFFF',
+    borderRadius: Theme.radii.xl,
+    padding: 28,
+    alignItems: 'center',
   },
   modalAlertIcon: {
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: Colors.safetyRedBg,
+    backgroundColor: Theme.colors.crimsonBg,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: Theme.colors.crimsonBorder,
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '800',
-    color: Colors.gray900,
-    textAlign: 'center',
+    color: Theme.colors.textPrimary,
     marginBottom: 8,
+    letterSpacing: -0.4,
   },
-  modalBody: {
+  modalDesc: {
     fontSize: 13,
-    color: Colors.gray600,
+    color: Theme.colors.textSecondary,
     textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 14,
+    lineHeight: 19,
+    marginBottom: 24,
   },
-  modalContactsBox: {
-    backgroundColor: Colors.gray50,
-    padding: 10,
-    borderRadius: 10,
-    width: '100%',
-    marginBottom: 20,
-  },
-  modalContactItem: {
-    fontSize: 12,
-    color: Colors.gray700,
-    fontWeight: '600',
-    marginVertical: 2,
-  },
-  modalButtonsRow: {
-    flexDirection: 'row',
+  modalActions: {
     width: '100%',
   },
 });

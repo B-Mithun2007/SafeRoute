@@ -1,11 +1,12 @@
 /**
  * SplashScreen
- * Displays SafeRoute-AI branding, logo pulse, and handles initial route transition.
+ * Displays SafeRoute Obsidian & Lumina branding, logo pulse, and handles initial route transition.
  */
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Colors from '../constants/colors';
+import Theme from '../constants/theme';
+import AtmosphericBackground from '../components/AtmosphericBackground';
 import { Config } from '../constants/config';
 import { useAuth } from '../context/AuthContext';
 
@@ -21,123 +22,135 @@ export const SplashScreen = ({ navigation }: any) => {
       } else {
         navigation.replace('Onboarding');
       }
-    }, 1800);
+    }, 1600);
 
     return () => clearTimeout(timer);
   }, [isAuthenticated, isLoading, navigation]);
 
   return (
-    <View style={styles.container}>
-      {/* Decorative gradient glowing circles */}
-      <View style={styles.glowCircle1} />
-      <View style={styles.glowCircle2} />
+    <AtmosphericBackground variant="obsidian">
+      <View style={styles.container}>
+        <View style={styles.content}>
+          {/* Brand Shield Logo with Lumina Ring */}
+          <View style={styles.logoBadgeContainer}>
+            <View style={styles.logoAura} />
+            <View style={styles.logoBadge}>
+              <Ionicons name="shield-half" size={54} color={Theme.colors.teal} />
+            </View>
+          </View>
 
-      <View style={styles.content}>
-        {/* Brand Shield Logo */}
-        <View style={styles.logoBadge}>
-          <Ionicons name="shield-checkmark" size={54} color={Colors.white} />
+          <View style={styles.titleRow}>
+            <Text style={styles.brandTitle}>SafeRoute</Text>
+            <View style={styles.proPill}>
+              <Text style={styles.proPillText}>PRO</Text>
+            </View>
+          </View>
+          <Text style={styles.tagline}>{Config.TAGLINE}</Text>
+
+          <View style={styles.pillContainer}>
+            <Ionicons name="hardware-chip-outline" size={13} color={Theme.colors.teal} style={{ marginRight: 6 }} />
+            <Text style={styles.pillText}>GEOSPATIAL PEDESTRIAN INTELLIGENCE</Text>
+          </View>
         </View>
 
-        <Text style={styles.brandTitle}>SafeRoute-AI</Text>
-        <Text style={styles.tagline}>{Config.TAGLINE}</Text>
-
-        <View style={styles.pillContainer}>
-          <Ionicons name="navigate" size={14} color={Colors.accent} />
-          <Text style={styles.pillText}>Intelligent Women's Safety Navigation</Text>
+        <View style={styles.footer}>
+          <Text style={styles.versionText}>System Engine v{Config.VERSION} • Lumina Architecture</Text>
         </View>
       </View>
-
-      <View style={styles.footer}>
-        <Text style={styles.versionText}>Version {Config.VERSION} • Hackathon Edition</Text>
-      </View>
-    </View>
+    </AtmosphericBackground>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.primaryDark,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
-  },
-  glowCircle1: {
-    position: 'absolute',
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    backgroundColor: 'rgba(121, 40, 202, 0.28)',
-    top: '20%',
-    left: '10%',
-  },
-  glowCircle2: {
-    position: 'absolute',
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    backgroundColor: 'rgba(199, 125, 255, 0.18)',
-    bottom: '25%',
-    right: '10%',
+    padding: 24,
   },
   content: {
     alignItems: 'center',
-    zIndex: 10,
-    paddingHorizontal: 24,
   },
-  logoBadge: {
-    width: 100,
-    height: 100,
-    borderRadius: 30,
-    backgroundColor: Colors.primary,
+  logoBadgeContainer: {
+    position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 24,
-    shadowColor: Colors.accent,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
-    elevation: 10,
-    borderWidth: 2,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  logoAura: {
+    position: 'absolute',
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'rgba(13, 148, 136, 0.16)',
+  },
+  logoBadge: {
+    width: 90,
+    height: 90,
+    borderRadius: Theme.radii.lg,
+    backgroundColor: Theme.colors.obsidianElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: Theme.colors.tealBorder,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 6,
   },
   brandTitle: {
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: '800',
-    color: Colors.white,
-    letterSpacing: 0.5,
-    marginBottom: 8,
+    color: '#FFFFFF',
+    letterSpacing: -0.6,
+  },
+  proPill: {
+    marginLeft: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Theme.radii.xs,
+    backgroundColor: 'rgba(13, 148, 136, 0.2)',
+    borderWidth: 1,
+    borderColor: 'rgba(13, 148, 136, 0.4)',
+  },
+  proPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: Theme.colors.teal,
+    letterSpacing: 0.8,
   },
   tagline: {
-    fontSize: 16,
-    color: Colors.accentLight,
-    fontWeight: '500',
+    fontSize: 14,
+    color: Theme.colors.textInverseSecondary,
     marginBottom: 20,
-    textAlign: 'center',
   },
   pillContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    paddingHorizontal: 14,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
     paddingVertical: 6,
-    borderRadius: 20,
+    paddingHorizontal: 14,
+    borderRadius: Theme.radii.full,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   pillText: {
-    color: Colors.white,
-    fontSize: 12,
-    fontWeight: '600',
-    marginLeft: 6,
+    fontSize: 10,
+    fontWeight: '700',
+    color: Theme.colors.textInverseMuted,
+    letterSpacing: 0.8,
   },
   footer: {
     position: 'absolute',
-    bottom: 30,
+    bottom: 32,
+    alignItems: 'center',
   },
   versionText: {
-    color: Colors.gray400,
-    fontSize: 12,
+    fontSize: 11,
+    color: Theme.colors.textMuted,
+    fontWeight: '500',
   },
 });
 

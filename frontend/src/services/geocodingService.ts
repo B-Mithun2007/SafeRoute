@@ -1,7 +1,8 @@
 /**
- * Geocoding & Place Search Service
- * Provides forward geocoding using OpenStreetMap Nominatim with offline fallback
- * and persistent recent destinations cache in AsyncStorage.
+ * Geocoding & Place Search Service (India & Coimbatore Geospatial Scope)
+ * Supports searching Indian cities, towns, Coimbatore neighbourhoods,
+ * streets, and 6-digit PIN codes via OpenStreetMap Nominatim (`countrycodes=in`),
+ * with offline Coimbatore landmark & PIN code fallback.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Config } from '../constants/config';
@@ -12,56 +13,89 @@ export interface PlaceSuggestion {
   address: string;
   latitude: number;
   longitude: number;
-  type: 'recent' | 'popular' | 'transit' | 'search';
+  pinCode?: string;
+  type: 'recent' | 'popular' | 'transit' | 'search' | 'pincode';
 }
 
-const CURATED_DEFAULT_PLACES: PlaceSuggestion[] = [
+export const COIMBATORE_CURATED_PLACES: PlaceSuggestion[] = [
   {
-    id: 'p_library',
-    name: 'University Campus Library',
-    address: '700 Library Way, Main Quad',
-    latitude: 37.7812,
-    longitude: -122.411,
-    type: 'popular',
-  },
-  {
-    id: 'p_metro',
-    name: 'Central Metro Station',
-    address: 'Market St & 5th Avenue Interchange',
-    latitude: 37.7834,
-    longitude: -122.408,
+    id: 'cbe_gandhipuram',
+    name: 'Gandhipuram Central Bus Stand',
+    address: 'Crosscut Road, Gandhipuram, Coimbatore 641012',
+    latitude: 11.0183,
+    longitude: 76.9674,
+    pinCode: '641012',
     type: 'transit',
   },
   {
-    id: 'p_hospital',
-    name: 'Downtown Medical Center',
-    address: '250 Hospital Road, West Wing',
-    latitude: 37.7865,
-    longitude: -122.415,
+    id: 'cbe_rspuram',
+    name: 'RS Puram (DB Road)',
+    address: 'Diwan Bahadur Road, RS Puram, Coimbatore 641002',
+    latitude: 11.0089,
+    longitude: 76.9502,
+    pinCode: '641002',
     type: 'popular',
   },
   {
-    id: 'p_plaza',
-    name: 'Financial Center Plaza',
-    address: '100 Pine Street',
-    latitude: 37.7925,
-    longitude: -122.399,
+    id: 'cbe_junction',
+    name: 'Coimbatore Junction Railway Station',
+    address: 'State Bank Road, Gopalapuram, Coimbatore 641001',
+    latitude: 10.9974,
+    longitude: 76.9661,
+    pinCode: '641001',
+    type: 'transit',
+  },
+  {
+    id: 'cbe_peelamedu',
+    name: 'Peelamedu / PSG Tech Corridor',
+    address: 'Avinashi Road, Peelamedu, Coimbatore 641004',
+    latitude: 11.0247,
+    longitude: 77.0028,
+    pinCode: '641004',
     type: 'popular',
   },
   {
-    id: 'p_cityhall',
-    name: 'City Hall Square',
-    address: '1 Dr Carlton B Goodlett Pl',
-    latitude: 37.7792,
-    longitude: -122.4191,
+    id: 'cbe_racecourse',
+    name: 'Race Course Road',
+    address: 'Thomas Park, Race Course, Coimbatore 641018',
+    latitude: 10.9998,
+    longitude: 76.9765,
+    pinCode: '641018',
+    type: 'popular',
+  },
+  {
+    id: 'cbe_saibaba',
+    name: 'Saibaba Colony',
+    address: 'Mettupalayam Road, Saibaba Colony, Coimbatore 641011',
+    latitude: 11.0279,
+    longitude: 76.9459,
+    pinCode: '641011',
+    type: 'popular',
+  },
+  {
+    id: 'cbe_singanallur',
+    name: 'Singanallur Bus Terminus',
+    address: 'Trichy Road, Singanallur, Coimbatore 641005',
+    latitude: 10.9988,
+    longitude: 77.0281,
+    pinCode: '641005',
+    type: 'transit',
+  },
+  {
+    id: 'cbe_saravanampatti',
+    name: 'Saravanampatti IT Park',
+    address: 'Sathy Road, Saravanampatti, Coimbatore 641035',
+    latitude: 11.0797,
+    longitude: 77.0041,
+    pinCode: '641035',
     type: 'popular',
   },
 ];
 
 export const GeocodingService = {
   /**
-   * Searches for matching places using OpenStreetMap Nominatim.
-   * Falls back to local curated dataset on network failure or rate limits.
+   * Searches Indian cities, neighbourhoods, streets, and 6-digit PIN codes
+   * using OpenStreetMap Nominatim (`countrycodes=in`), biased toward Coimbatore.
    */
   async searchPlaces(query: string): Promise<PlaceSuggestion[]> {
     const trimmed = query.trim();
@@ -69,13 +103,21 @@ export const GeocodingService = {
       return this.getRecentDestinations();
     }
 
+    const isPinCode = /^\d{6}$/.test(trimmed);
+    const { west, north, east, south } = Config.COIMBATORE_BOUNDS;
+
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 6000);
 
-      const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
-        trimmed
-      )}&limit=8&addressdetails=1`;
+      // Search within India; bias viewbox around Coimbatore without hard-excluding other Indian cities
+      const searchQuery = isPinCode ? `${trimmed}, India` : trimmed;
+      const url =
+        `https://nominatim.openstreetmap.org/search?format=json` +
+        `&q=${encodeURIComponent(searchQuery)}` +
+        `&countrycodes=in` +
+        `&viewbox=${west},${north},${east},${south}` +
+        `&limit=8&addressdetails=1`;
 
       const response = await fetch(url, {
         signal: controller.signal,
@@ -92,36 +134,41 @@ export const GeocodingService = {
         if (Array.isArray(rawResults) && rawResults.length > 0) {
           return rawResults.map((item: any, idx: number) => {
             const displayNameParts = (item.display_name || '').split(',');
-            const primaryName = displayNameParts[0]?.trim() || item.name || 'Location';
+            const primaryName =
+              displayNameParts[0]?.trim() ||
+              item.address?.suburb ||
+              item.address?.city ||
+              item.name ||
+              'Location';
             const secondaryAddress = displayNameParts.slice(1).join(',').trim();
+            const postcode = item.address?.postcode;
 
             return {
               id: `osm_${item.place_id || idx}_${Date.now()}`,
-              name: primaryName,
-              address: secondaryAddress || item.display_name || 'Mapped address',
+              name: isPinCode && postcode ? `${postcode} — ${primaryName}` : primaryName,
+              address: secondaryAddress || item.display_name || 'Tamil Nadu, India',
               latitude: parseFloat(item.lat),
               longitude: parseFloat(item.lon),
-              type: 'search' as const,
+              pinCode: postcode,
+              type: isPinCode ? ('pincode' as const) : ('search' as const),
             };
           });
         }
       }
     } catch (err: any) {
-      console.warn('[GeocodingService] Online search error, falling back to curated list:', err?.message);
+      console.warn('[GeocodingService] Online Nominatim lookup fallback:', err?.message);
     }
 
-    // Fallback: Filter local curated list by matching query
+    // Fallback: match curated Coimbatore neighbourhoods & PIN codes locally
     const lower = trimmed.toLowerCase();
-    const localMatches = CURATED_DEFAULT_PLACES.filter(
-      (p) => p.name.toLowerCase().includes(lower) || p.address.toLowerCase().includes(lower)
+    return COIMBATORE_CURATED_PLACES.filter(
+      (p) =>
+        p.name.toLowerCase().includes(lower) ||
+        p.address.toLowerCase().includes(lower) ||
+        (p.pinCode && p.pinCode.includes(lower))
     );
-
-    return localMatches;
   },
 
-  /**
-   * Retrieves user's recent destinations from AsyncStorage.
-   */
   async getRecentDestinations(): Promise<PlaceSuggestion[]> {
     try {
       const stored = await AsyncStorage.getItem(Config.STORAGE_KEYS.RECENT_DESTINATIONS);
@@ -132,14 +179,11 @@ export const GeocodingService = {
         }
       }
     } catch {
-      // Fallback to defaults
+      // Continue to Coimbatore curated defaults
     }
-    return CURATED_DEFAULT_PLACES;
+    return COIMBATORE_CURATED_PLACES;
   },
 
-  /**
-   * Persists a selected destination to recent history (max 10 entries).
-   */
   async saveRecentDestination(place: PlaceSuggestion): Promise<void> {
     try {
       const current = await this.getRecentDestinations();

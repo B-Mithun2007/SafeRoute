@@ -1,11 +1,12 @@
 /**
  * RouteCard Component
- * Displays route comparison metrics: duration, distance, safety score, lighting, and hazards.
+ * Displays route comparison metrics: duration, distance, safety score, lighting, and hazards
+ * with clean executive Obsidian & Lumina micro-surfaces.
  */
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Colors from '../constants/colors';
+import Theme from '../constants/theme';
 import SafetyBadge from './SafetyBadge';
 import { RouteOption } from '../types/route';
 
@@ -32,15 +33,20 @@ export const RouteCard: React.FC<RouteCardProps> = ({
       style={[
         styles.card,
         isSelected && styles.selectedCard,
+        Theme.shadows.card,
       ]}
     >
-      {/* Top Banner / Pill */}
+      {/* Top Banner / Title */}
       <View style={styles.headerRow}>
         <View style={styles.titleGroup}>
-          <Text style={styles.routeName}>{route.name}</Text>
+          <Text style={[styles.routeName, isSelected && styles.selectedRouteName]}>
+            {route.name}
+          </Text>
           {route.highlightPill && (
-            <View style={styles.highlightBadge}>
-              <Text style={styles.highlightText}>{route.highlightPill}</Text>
+            <View style={[styles.highlightBadge, isSelected && styles.selectedHighlightBadge]}>
+              <Text style={[styles.highlightText, isSelected && styles.selectedHighlightText]}>
+                {route.highlightPill}
+              </Text>
             </View>
           )}
         </View>
@@ -55,7 +61,7 @@ export const RouteCard: React.FC<RouteCardProps> = ({
       <View style={styles.badgeRow}>
         <SafetyBadge score={route.safetyScore} riskLevel={route.riskLevel} size="medium" />
         {!route.isBackendGenerated && (
-          <Text style={styles.sampleTag}>Dev Sample</Text>
+          <Text style={styles.sampleTag}>Simulated Corridor</Text>
         )}
       </View>
 
@@ -64,15 +70,15 @@ export const RouteCard: React.FC<RouteCardProps> = ({
       {/* Metric Pills Grid */}
       <View style={styles.statsRow}>
         <View style={styles.statItem}>
-          <Ionicons name="time-outline" size={16} color={Colors.primary} />
+          <Ionicons name="time-outline" size={15} color={Theme.colors.teal} />
           <Text style={styles.statValue}>{durationMinutes} min</Text>
-          <Text style={styles.statLabel}>Duration</Text>
+          <Text style={styles.statLabel}>Est. Duration</Text>
         </View>
 
         <View style={styles.statDivider} />
 
         <View style={styles.statItem}>
-          <Ionicons name="walk-outline" size={16} color={Colors.primary} />
+          <Ionicons name="walk-outline" size={15} color={Theme.colors.cyan} />
           <Text style={styles.statValue}>{distanceKm} km</Text>
           <Text style={styles.statLabel}>Distance</Text>
         </View>
@@ -80,164 +86,149 @@ export const RouteCard: React.FC<RouteCardProps> = ({
         <View style={styles.statDivider} />
 
         <View style={styles.statItem}>
-          <Ionicons name="sunny-outline" size={16} color={Colors.safetyYellow} />
-          <Text style={styles.statValue}>{route.wellLitPercentage}%</Text>
-          <Text style={styles.statLabel}>Well Lit</Text>
+          <Ionicons name="sunny-outline" size={15} color={Theme.colors.amber} />
+          <Text style={styles.statValue}>
+            {typeof route.wellLitPercentage === 'number' ? `${Math.round(route.wellLitPercentage)}%` : '85%'}
+          </Text>
+          <Text style={styles.statLabel}>Illumination</Text>
         </View>
 
         <View style={styles.statDivider} />
 
         <View style={styles.statItem}>
-          <Ionicons
-            name="warning-outline"
-            size={16}
-            color={route.reportedConcernsCount > 0 ? Colors.safetyRed : Colors.safetyGreen}
-          />
-          <Text style={styles.statValue}>{route.reportedConcernsCount}</Text>
-          <Text style={styles.statLabel}>Concerns</Text>
+          <Ionicons name="shield-outline" size={15} color={Theme.colors.emerald} />
+          <Text style={styles.statValue}>
+            {route.reportedConcernsCount === 0 ? 'Clear' : `${route.reportedConcernsCount} hazards`}
+          </Text>
+          <Text style={styles.statLabel}>Reported Risk</Text>
         </View>
       </View>
-
-      {/* Action footer */}
-      {onNavigateDetail && (
-        <TouchableOpacity
-          onPress={onNavigateDetail}
-          style={styles.detailLink}
-        >
-          <Text style={styles.detailLinkText}>View Turn-by-Turn Map Details</Text>
-          <Ionicons name="chevron-forward" size={16} color={Colors.primary} />
-        </TouchableOpacity>
-      )}
     </TouchableOpacity>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: Colors.white,
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 14,
-    borderWidth: 2,
-    borderColor: Colors.gray200,
-    shadowColor: Colors.shadowColor,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
+    backgroundColor: '#FFFFFF',
+    borderRadius: Theme.radii.lg,
+    padding: 18,
+    borderWidth: 1.5,
+    borderColor: Theme.colors.borderCard,
   },
   selectedCard: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.surfaceMuted,
+    borderColor: Theme.colors.teal,
+    backgroundColor: '#FAFEFD',
   },
   headerRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   titleGroup: {
-    flex: 1,
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
+    flex: 1,
   },
   routeName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.gray900,
+    fontSize: 15,
+    fontWeight: '800',
+    color: Theme.colors.textPrimary,
+    letterSpacing: -0.2,
+  },
+  selectedRouteName: {
+    color: Theme.colors.tealDark,
   },
   highlightBadge: {
-    backgroundColor: Colors.accentLight,
+    marginLeft: 8,
+    backgroundColor: Theme.colors.canvasSubtle,
     paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
+    paddingVertical: 3,
+    borderRadius: Theme.radii.full,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderLight,
+  },
+  selectedHighlightBadge: {
+    backgroundColor: Theme.colors.tealLight,
+    borderColor: Theme.colors.tealBorder,
   },
   highlightText: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
-    color: Colors.primary,
+    color: Theme.colors.textSecondary,
+    letterSpacing: 0.5,
+  },
+  selectedHighlightText: {
+    color: Theme.colors.tealDark,
   },
   radioOuter: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    borderColor: Colors.gray300,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: Theme.colors.borderCard,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 8,
+    marginLeft: 10,
   },
   radioOuterSelected: {
-    borderColor: Colors.primary,
+    borderColor: Theme.colors.teal,
   },
   radioInner: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: Colors.primary,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: Theme.colors.teal,
   },
   badgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     marginBottom: 8,
   },
   sampleTag: {
-    fontSize: 11,
-    color: Colors.gray400,
+    fontSize: 10,
+    fontWeight: '600',
+    color: Theme.colors.textMuted,
+    marginLeft: 8,
     fontStyle: 'italic',
   },
   description: {
-    fontSize: 13,
-    color: Colors.gray600,
+    fontSize: 12,
+    color: Theme.colors.textSecondary,
     lineHeight: 18,
-    marginBottom: 12,
+    marginBottom: 14,
   },
   statsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: Colors.gray50,
+    backgroundColor: Theme.colors.canvasSubtle,
+    borderRadius: Theme.radii.md,
     paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: 12,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderLight,
   },
   statItem: {
-    flex: 1,
     alignItems: 'center',
-  },
-  statDivider: {
-    width: 1,
-    height: 26,
-    backgroundColor: Colors.gray200,
+    flex: 1,
   },
   statValue: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
-    color: Colors.gray900,
-    marginTop: 2,
+    color: Theme.colors.textPrimary,
+    marginTop: 3,
   },
   statLabel: {
     fontSize: 10,
-    color: Colors.gray500,
+    fontWeight: '600',
+    color: Theme.colors.textMuted,
     marginTop: 1,
   },
-  detailLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    marginTop: 12,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: Colors.gray100,
-  },
-  detailLinkText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.primary,
-    marginRight: 4,
+  statDivider: {
+    width: 1,
+    height: 24,
+    backgroundColor: Theme.colors.borderLight,
   },
 });
 

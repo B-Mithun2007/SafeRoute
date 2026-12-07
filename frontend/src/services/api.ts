@@ -3,6 +3,7 @@
  * Configured with dynamic baseURL, timeouts, and error interceptors.
  */
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Config } from '../constants/config';
 import { tokenStorage } from './tokenStorage';
 
