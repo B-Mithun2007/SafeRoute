@@ -37,9 +37,8 @@ MEANINGFUL_SAFETY_SCORE_DIFF = 5.0
 _RISK_LEVEL_ORDER: dict[RiskLevel, int] = {
     "LOW_RISK": 0,
     "MODERATE_RISK": 1,
-    "ELEVATED_RISK": 2,
-    "HIGH_RISK": 3,
-    "UNKNOWN": 4,
+    "HIGH_RISK": 2,
+    "UNKNOWN": 3,
 }
 
 

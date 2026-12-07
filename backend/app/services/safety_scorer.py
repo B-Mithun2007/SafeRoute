@@ -31,6 +31,16 @@ from app.schemas.route import (
     RoutePreferences,
     SafetyFactors,
 )
+from app.services.cell_aggregator import (
+    aggregate_cell_risk,
+    compute_cells_along_route,
+    predict_cells_from_loaded_artifact,
+)
+from app.services.cell_model_loader import (
+    CellModelLoadResult,
+    get_cached_cell_model,
+    resolve_cell_model_path,
+)
 from app.services.model_loader import (
     MODEL_FEATURE_NAMES,
     get_cached_cart_model,
@@ -41,19 +51,25 @@ from app.services.spatial_service import SpatialAssessment
 ScoringMode = Literal["RULE_BASED", "ML"]
 TimeBand = Literal["MORNING", "AFTERNOON", "EVENING", "NIGHT"]
 
+
+def is_ml_environment_enabled() -> bool:
+    """ML inference is strictly restricted to ENVIRONMENT=test while models are synthetic."""
+    return os.getenv("ENVIRONMENT", "").strip().lower() == "test"
+
 SAFETY_DISCLAIMER = (
     "Estimated risk scores are based on available community reports and mapped "
     "zones. They do not guarantee real-world safety."
 )
 
-# Risk-score thresholds in [0, 100] (higher risk_score = higher estimated risk)
+# Risk-score thresholds in [0, 100] (higher risk_score = higher estimated risk).
+# Three-band scale: <25 LOW_RISK, 25-50 MODERATE_RISK, >=50 HIGH_RISK
+# (old 50-75 ELEVATED_RISK band folded into HIGH_RISK so risk is never understated).
 RISK_THRESHOLDS: Tuple[Tuple[float, RiskLevel], ...] = (
     (25.0, "LOW_RISK"),
     (50.0, "MODERATE_RISK"),
-    (75.0, "ELEVATED_RISK"),
 )
 
-_RISK_CLASS_LABELS = {"LOW_RISK", "MODERATE_RISK", "ELEVATED_RISK", "HIGH_RISK"}
+_RISK_CLASS_LABELS = {"LOW_RISK", "MODERATE_RISK", "HIGH_RISK"}
 
 
 def get_time_band(at_time: Optional[datetime] = None) -> TimeBand:
@@ -322,17 +338,23 @@ class SafetyScorer:
         self,
         baseline_config: Optional[BaselineConfig] = None,
         model_path: Optional[str] = None,
+        cell_model_path: Optional[str] = None,
         enable_ml: bool = True,
     ) -> None:
         self.config = baseline_config or BaselineConfig()
         self.model_path = model_path
+        self.cell_model_path = cell_model_path
         self.enable_ml = enable_ml
-        if enable_ml:
+        self._cell_model_result: Optional[CellModelLoadResult] = None
+        self._model_result = None
+
+        if enable_ml and is_ml_environment_enabled():
+            env = "test"
+            resolved_cell = str(resolve_cell_model_path(cell_model_path))
+            self._cell_model_result = get_cached_cell_model(resolved_cell, env)
+
             resolved = str(resolve_model_path(model_path))
-            env = os.getenv("ENVIRONMENT", "development").strip().lower()
             self._model_result = get_cached_cart_model(resolved, env)
-        else:
-            self._model_result = None
 
     @property
     def loaded_model(self) -> Optional[DecisionTreeClassifier]:
@@ -341,7 +363,15 @@ class SafetyScorer:
         return self._model_result.model
 
     @property
+    def loaded_cell_model(self) -> Optional[DecisionTreeClassifier]:
+        if self._cell_model_result is None:
+            return None
+        return self._cell_model_result.model
+
+    @property
     def model_version(self) -> Optional[str]:
+        if self._cell_model_result is not None and self._cell_model_result.metadata is not None:
+            return self._cell_model_result.metadata.model_version
         if self._model_result is None or self._model_result.metadata is None:
             return None
         return self._model_result.metadata.model_version
@@ -351,8 +381,9 @@ class SafetyScorer:
         assessment: SpatialAssessment,
         preferences: Optional[RoutePreferences] = None,
         route_coordinates: Optional[Sequence[Coordinates]] = None,
+        time_band: Optional[TimeBand] = None,
     ) -> SafetyEvaluationResult:
-        """Evaluates route safety using ML (if validated & in-region) or the rule-based baseline.
+        """Evaluates route safety using ML (only when ENVIRONMENT=test) or rule-based baseline.
 
         Returns UNKNOWN with null scores when insufficient spatial evidence exists.
         """
@@ -365,6 +396,45 @@ class SafetyScorer:
             f"(proportion of incident, safety-zone, and lighting domains available; "
             f"not a measure of statistical accuracy)."
         )
+
+        # Cell-level ML inference (strictly gated behind ENVIRONMENT=test)
+        if (
+            self.enable_ml
+            and is_ml_environment_enabled()
+            and self._cell_model_result is not None
+            and self._cell_model_result.model is not None
+            and self._cell_model_result.metadata is not None
+        ):
+            cell_meta = self._cell_model_result.metadata
+            if is_route_within_bbox(route_coordinates, cell_meta.training_region_bbox):
+                band = (time_band or get_time_band()).upper()
+                cell_shares = compute_cells_along_route(route_coordinates or (), cell_meta.grid)
+                cell_ids = [s.cell_id for s in cell_shares if s.cell_id != "OUTSIDE_GRID"]
+                preds = predict_cells_from_loaded_artifact(
+                    self._cell_model_result, cell_ids, band
+                )
+                if preds is not None:
+                    agg = aggregate_cell_risk(cell_shares, preds)
+                    ml_explanations = list(explanations) + [
+                        f"Cell-level ML ({cell_meta.model_version}, {band}): {agg.reason}"
+                    ]
+                    return SafetyEvaluationResult(
+                        safety_score=None,
+                        risk_score=None,
+                        risk_level=agg.risk_level,
+                        scoring_mode="ML",
+                        model_version=cell_meta.model_version,
+                        data_coverage_ratio=coverage_ratio,
+                        data_coverage_note=coverage_note,
+                        safety_factors=safety_factors,
+                        data_coverage=coverage,
+                        explanations=ml_explanations,
+                    )
+            else:
+                explanations.append(
+                    "Route falls outside (or could not be verified within) the cell ML model's "
+                    "declared training region; ML prediction was skipped in favor of rule-based fallback."
+                )
 
         if not has_sufficient_evidence:
             return SafetyEvaluationResult(
@@ -379,7 +449,7 @@ class SafetyScorer:
                 explanations=explanations,
             )
 
-        if self.loaded_model is not None:
+        if self.enable_ml and is_ml_environment_enabled() and self.loaded_model is not None:
             metadata = self._model_result.metadata if self._model_result else None
             if metadata is not None and is_route_within_bbox(
                 route_coordinates, metadata.training_region_bbox

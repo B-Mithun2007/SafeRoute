@@ -157,7 +157,7 @@ class TestRuleBasedBaseline(unittest.TestCase):
 
         self.assertEqual(map_risk_score_to_level(10.0), "LOW_RISK")
         self.assertEqual(map_risk_score_to_level(25.0), "MODERATE_RISK")
-        self.assertEqual(map_risk_score_to_level(50.0), "ELEVATED_RISK")
+        self.assertEqual(map_risk_score_to_level(50.0), "HIGH_RISK")
         self.assertEqual(map_risk_score_to_level(75.0), "HIGH_RISK")
 
 
@@ -234,21 +234,21 @@ class TestCARTModelLoaderAndInference(unittest.TestCase):
 
             with patch.dict(os.environ, {"ENVIRONMENT": "test"}):
                 scorer = SafetyScorer(model_path=str(model_path), enable_ml=True)
-            self.assertIsNotNone(scorer.loaded_model)
+                self.assertIsNotNone(scorer.loaded_model)
 
-            result = scorer.score_route(
-                _make_assessment(
-                    incident_count=5,
-                    verified_incident_count=4,
-                    unverified_incident_count=1,
-                    average_incident_severity=4.5,
-                    has_incident_data=True,
-                ),
-                route_coordinates=[
-                    Coordinates(latitude=11.0, longitude=76.95),
-                    Coordinates(latitude=11.02, longitude=76.97),
-                ],
-            )
+                result = scorer.score_route(
+                    _make_assessment(
+                        incident_count=5,
+                        verified_incident_count=4,
+                        unverified_incident_count=1,
+                        average_incident_severity=4.5,
+                        has_incident_data=True,
+                    ),
+                    route_coordinates=[
+                        Coordinates(latitude=11.0, longitude=76.95),
+                        Coordinates(latitude=11.02, longitude=76.97),
+                    ],
+                )
             self.assertEqual(result.scoring_mode, "ML")
             self.assertEqual(result.model_version, "cart-test-v1")
             self.assertEqual(result.risk_level, "HIGH_RISK")

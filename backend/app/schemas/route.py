@@ -7,7 +7,7 @@ from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 TravelMode = Literal["walking", "driving"]
-RiskLevel = Literal["LOW_RISK", "MODERATE_RISK", "ELEVATED_RISK", "HIGH_RISK", "UNKNOWN"]
+RiskLevel = Literal["LOW_RISK", "MODERATE_RISK", "HIGH_RISK", "UNKNOWN"]
 RouteType = Literal["SAFEST", "FASTEST", "ALTERNATIVE"]
 RouteTag = Literal["LOWEST_ESTIMATED_RISK", "FASTEST", "ALTERNATIVE"]
 CoverageStatus = Literal["FULL", "PARTIAL", "NO_DATA"]

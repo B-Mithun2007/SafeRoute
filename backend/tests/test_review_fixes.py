@@ -540,55 +540,56 @@ class TestIssue5AndPart3ModelLoaderContract(unittest.TestCase):
                 },
                 model_path,
             )
-            scorer = SafetyScorer(model_path=str(model_path), enable_ml=True)
-            self.assertIsNotNone(scorer.loaded_model)
+            with patch.dict(os.environ, {"ENVIRONMENT": "test"}):
+                scorer = SafetyScorer(model_path=str(model_path), enable_ml=True)
+                self.assertIsNotNone(scorer.loaded_model)
 
-            # Route in Chennai (outside Coimbatore bbox) with local evidence -> RULE_BASED fallback
-            chennai_coords = [
-                Coordinates(latitude=13.0827, longitude=80.2707),
-                Coordinates(latitude=13.0900, longitude=80.2800),
-            ]
-            res_outside = scorer.score_route(
-                _make_assessment(
-                    incident_count=2,
-                    verified_incident_count=2,
-                    average_incident_severity=3.0,
-                    has_incident_data=True,
-                ),
-                route_coordinates=chennai_coords,
-            )
-            self.assertEqual(res_outside.scoring_mode, "RULE_BASED")
-            self.assertIsNone(res_outside.model_version)
-            self.assertTrue(
-                any("outside" in e.lower() and "training region" in e.lower() for e in res_outside.explanations)
-            )
+                # Route in Chennai (outside Coimbatore bbox) with local evidence -> RULE_BASED fallback
+                chennai_coords = [
+                    Coordinates(latitude=13.0827, longitude=80.2707),
+                    Coordinates(latitude=13.0900, longitude=80.2800),
+                ]
+                res_outside = scorer.score_route(
+                    _make_assessment(
+                        incident_count=2,
+                        verified_incident_count=2,
+                        average_incident_severity=3.0,
+                        has_incident_data=True,
+                    ),
+                    route_coordinates=chennai_coords,
+                )
+                self.assertEqual(res_outside.scoring_mode, "RULE_BASED")
+                self.assertIsNone(res_outside.model_version)
+                self.assertTrue(
+                    any("outside" in e.lower() and "training region" in e.lower() for e in res_outside.explanations)
+                )
 
-            # Route in Chennai with NO local evidence -> UNKNOWN
-            res_outside_unknown = scorer.score_route(
-                _make_assessment(),
-                route_coordinates=chennai_coords,
-            )
-            self.assertEqual(res_outside_unknown.risk_level, "UNKNOWN")
-            self.assertIsNone(res_outside_unknown.safety_score)
+                # Route in Chennai with NO local evidence -> UNKNOWN
+                res_outside_unknown = scorer.score_route(
+                    _make_assessment(),
+                    route_coordinates=chennai_coords,
+                )
+                self.assertEqual(res_outside_unknown.risk_level, "UNKNOWN")
+                self.assertIsNone(res_outside_unknown.safety_score)
 
-            # Route inside Coimbatore bbox -> ML inference runs
-            coimbatore_coords = [
-                Coordinates(latitude=11.0168, longitude=76.9558),
-                Coordinates(latitude=11.0250, longitude=76.9650),
-            ]
-            res_inside = scorer.score_route(
-                _make_assessment(
-                    incident_count=5,
-                    verified_incident_count=4,
-                    unverified_incident_count=1,
-                    average_incident_severity=4.5,
-                    has_incident_data=True,
-                ),
-                route_coordinates=coimbatore_coords,
-            )
-            self.assertEqual(res_inside.scoring_mode, "ML")
-            self.assertEqual(res_inside.model_version, "coimbatore-v1")
-            self.assertEqual(res_inside.risk_level, "HIGH_RISK")
+                # Route inside Coimbatore bbox -> ML inference runs
+                coimbatore_coords = [
+                    Coordinates(latitude=11.0168, longitude=76.9558),
+                    Coordinates(latitude=11.0250, longitude=76.9650),
+                ]
+                res_inside = scorer.score_route(
+                    _make_assessment(
+                        incident_count=5,
+                        verified_incident_count=4,
+                        unverified_incident_count=1,
+                        average_incident_severity=4.5,
+                        has_incident_data=True,
+                    ),
+                    route_coordinates=coimbatore_coords,
+                )
+                self.assertEqual(res_inside.scoring_mode, "ML")
+                self.assertEqual(res_inside.model_version, "coimbatore-v1")
+                self.assertEqual(res_inside.risk_level, "HIGH_RISK")
 
 
 class TestLivePostGISRegression(unittest.TestCase):
