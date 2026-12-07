@@ -1,6 +1,7 @@
 /**
  * RegisterScreen
- * User registration with name, email, password confirmation, phone number, and input validation.
+ * Executive registration gateway with dual-mode dark glass styling,
+ * phone number option, and instant account provisioning.
  */
 import React, { useState } from 'react';
 import {
@@ -12,14 +13,19 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Colors from '../constants/colors';
+import Theme from '../constants/theme';
+import AtmosphericBackground from '../components/AtmosphericBackground';
 import InputField from '../components/InputField';
 import CustomButton from '../components/CustomButton';
 import { useAuth } from '../context/AuthContext';
 
 export const RegisterScreen = ({ navigation }: any) => {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 768;
+
   const { register } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -57,7 +63,6 @@ export const RegisterScreen = ({ navigation }: any) => {
   };
 
   const handleRegister = async () => {
-    // Guard against multiple submissions while request is in flight
     if (isLoading) return;
     if (!validate()) return;
 
@@ -65,219 +70,277 @@ export const RegisterScreen = ({ navigation }: any) => {
     setErrors({});
     try {
       await register(name.trim(), email.trim(), password, phone.trim());
-      // AppNavigator automatically switches to the authenticated Main stack
-      // when AuthContext updates isAuthenticated to true.
     } catch (err: any) {
       let errorMessage = 'Registration failed. Please try again.';
 
       if (err?.status === 409) {
-        errorMessage = err.message || 'An account with this email already exists. Please sign in instead.';
-      } else if (err?.status === 401) {
-        errorMessage = 'Unauthorized. Please check your credentials.';
-      } else if (err?.status === 400 || err?.status === 422) {
-        errorMessage = err.message || 'Invalid registration details. Please verify your input.';
-      } else if (err?.status === 404) {
-        errorMessage = 'Authentication service endpoint not found (404). Please ensure the backend is running.';
+        errorMessage = 'An account with this email already exists. Please sign in instead.';
       } else if (err?.isNetworkError) {
-        errorMessage = 'Unable to reach SafeRoute backend. Please check your network connection or server status.';
+        errorMessage = 'Backend is unreachable. Please verify server status.';
       } else if (err?.message) {
         errorMessage = err.message;
       }
 
-      setErrors({
-        general: errorMessage,
-      });
+      setErrors({ general: errorMessage });
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1 }}
-      >
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-          <View style={styles.header}>
-            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-              <Ionicons name="arrow-back" size={22} color={Colors.gray900} />
-            </TouchableOpacity>
-            <Text style={styles.title}>Create Account</Text>
-            <Text style={styles.subtitle}>Join SafeRoute-AI to navigate with confidence</Text>
-          </View>
-
-          <View style={styles.formCard}>
-            {errors.general && (
-              <View style={styles.generalErrorBox}>
-                <Ionicons name="alert-circle" size={18} color={Colors.safetyRed} />
-                <Text style={styles.generalErrorText}>{errors.general}</Text>
+    <AtmosphericBackground variant="obsidian">
+      <SafeAreaView style={styles.safeArea}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.keyboardView}
+        >
+          <ScrollView
+            contentContainerStyle={[styles.scrollContent, isDesktop && styles.desktopScrollContent]}
+            keyboardShouldPersistTaps="handled"
+          >
+            {/* Register Card */}
+            <View style={[styles.registerCard, isDesktop && styles.desktopRegisterCard, Theme.shadows.floating]}>
+              {/* Brand Emblem */}
+              <View style={styles.brandRow}>
+                <View style={styles.logoBadge}>
+                  <Ionicons name="shield-half" size={24} color={Theme.colors.teal} />
+                </View>
+                <View>
+                  <View style={styles.titleRow}>
+                    <Text style={styles.brandTitle}>SafeRoute</Text>
+                    <View style={styles.proPill}>
+                      <Text style={styles.proPillText}>PRO</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.brandTagline}>GEOSPATIAL SAFETY PLATFORM</Text>
+                </View>
               </View>
-            )}
 
-            <InputField
-              label="Full Name"
-              placeholder="e.g. Priya Sharma"
-              value={name}
-              onChangeText={(text) => {
-                setName(text);
-                if (errors.name) setErrors({ ...errors, name: '' });
-              }}
-              iconName="person-outline"
-              error={errors.name}
-            />
+              <Text style={styles.registerTitle}>Create Account</Text>
+              <Text style={styles.registerSubtitle}>
+                Join the verified pedestrian intelligence network with real-time hazard monitoring.
+              </Text>
 
-            <InputField
-              label="Email Address"
-              placeholder="e.g. priya@example.com"
-              value={email}
-              onChangeText={(text) => {
-                setEmail(text);
-                if (errors.email) setErrors({ ...errors, email: '' });
-              }}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              iconName="mail-outline"
-              error={errors.email}
-            />
+              {/* General Error Banner */}
+              {errors.general && (
+                <View style={styles.generalErrorBanner}>
+                  <Ionicons name="alert-circle" size={16} color={Theme.colors.crimson} style={{ marginRight: 8 }} />
+                  <Text style={styles.generalErrorText}>{errors.general}</Text>
+                </View>
+              )}
 
-            <InputField
-              label="Phone Number (Optional)"
-              placeholder="+1 (555) 000-0000"
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-              iconName="call-outline"
-            />
+              {/* Fields */}
+              <InputField
+                label="FULL LEGAL NAME"
+                placeholder="Jane Doe"
+                value={name}
+                onChangeText={(text) => {
+                  setName(text);
+                  if (errors.name) setErrors((prev) => ({ ...prev, name: undefined as any }));
+                }}
+                iconName="person-outline"
+                error={errors.name}
+              />
 
-            <InputField
-              label="Password"
-              placeholder="Min. 6 characters"
-              value={password}
-              onChangeText={(text) => {
-                setPassword(text);
-                if (errors.password) setErrors({ ...errors, password: '' });
-              }}
-              isPassword
-              iconName="lock-closed-outline"
-              error={errors.password}
-            />
+              <InputField
+                label="EMAIL ADDRESS"
+                placeholder="name@organization.com"
+                value={email}
+                onChangeText={(text) => {
+                  setEmail(text);
+                  if (errors.email) setErrors((prev) => ({ ...prev, email: undefined as any }));
+                }}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                iconName="mail-outline"
+                error={errors.email}
+              />
 
-            <InputField
-              label="Confirm Password"
-              placeholder="Re-enter your password"
-              value={confirmPassword}
-              onChangeText={(text) => {
-                setConfirmPassword(text);
-                if (errors.confirmPassword) setErrors({ ...errors, confirmPassword: '' });
-              }}
-              isPassword
-              iconName="shield-checkmark-outline"
-              error={errors.confirmPassword}
-            />
+              <InputField
+                label="PHONE NUMBER (FOR SOS DISPATCH)"
+                placeholder="+1 (555) 000-0000"
+                value={phone}
+                onChangeText={setPhone}
+                keyboardType="phone-pad"
+                iconName="call-outline"
+                hint="Used strictly to transmit verified alerts to designated contacts"
+              />
 
-            <CustomButton
-              title="Create Account"
-              onPress={handleRegister}
-              isLoading={isLoading}
-              disabled={isLoading}
-              size="large"
-              style={styles.submitButton}
-            />
-          </View>
+              <InputField
+                label="ACCOUNT PASSWORD"
+                placeholder="Minimum 6 characters"
+                value={password}
+                onChangeText={(text) => {
+                  setPassword(text);
+                  if (errors.password) setErrors((prev) => ({ ...prev, password: undefined as any }));
+                }}
+                isPassword
+                iconName="lock-closed-outline"
+                error={errors.password}
+              />
 
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>Already have an account? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-              <Text style={styles.footerLink}>Sign In</Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+              <InputField
+                label="CONFIRM PASSWORD"
+                placeholder="Repeat password"
+                value={confirmPassword}
+                onChangeText={(text) => {
+                  setConfirmPassword(text);
+                  if (errors.confirmPassword) setErrors((prev) => ({ ...prev, confirmPassword: undefined as any }));
+                }}
+                isPassword
+                iconName="lock-closed-outline"
+                error={errors.confirmPassword}
+              />
+
+              {/* Submit CTA */}
+              <CustomButton
+                title="Complete Registration"
+                onPress={handleRegister}
+                isLoading={isLoading}
+                iconName="checkmark-circle-outline"
+                size="large"
+                variant="teal"
+                style={styles.submitButton}
+              />
+
+              {/* Bottom Switcher */}
+              <View style={styles.footerRow}>
+                <Text style={styles.footerText}>Already have an account? </Text>
+                <TouchableOpacity onPress={() => navigation.navigate('Login')} activeOpacity={0.7}>
+                  <Text style={styles.loginLink}>Sign In</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </AtmosphericBackground>
   );
 };
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.surfaceMuted,
+  },
+  keyboardView: {
+    flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingVertical: 20,
     flexGrow: 1,
-  },
-  header: {
-    marginBottom: 20,
-  },
-  backButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.white,
-    alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: Colors.gray900,
-    marginBottom: 4,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: Colors.gray600,
-  },
-  formCard: {
-    backgroundColor: Colors.white,
-    borderRadius: 20,
+    alignItems: 'center',
     padding: 20,
-    shadowColor: Colors.shadowColor,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: Colors.gray200,
   },
-  generalErrorBox: {
+  desktopScrollContent: {
+    paddingVertical: 48,
+  },
+  registerCard: {
+    width: '100%',
+    maxWidth: 480,
+    backgroundColor: '#FFFFFF',
+    borderRadius: Theme.radii.lg,
+    padding: 32,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderLight,
+  },
+  desktopRegisterCard: {
+    padding: 36,
+  },
+  brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.safetyRedBg,
-    borderColor: Colors.safetyRedBorder,
+    marginBottom: 20,
+  },
+  logoBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: Theme.radii.md,
+    backgroundColor: 'rgba(13, 148, 136, 0.12)',
     borderWidth: 1,
+    borderColor: Theme.colors.tealBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  brandTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: Theme.colors.textPrimary,
+    letterSpacing: -0.5,
+  },
+  proPill: {
+    marginLeft: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: Theme.radii.xs,
+    backgroundColor: Theme.colors.tealLight,
+    borderWidth: 1,
+    borderColor: Theme.colors.tealBorder,
+  },
+  proPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: Theme.colors.teal,
+    letterSpacing: 0.8,
+  },
+  brandTagline: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: Theme.colors.textMuted,
+    letterSpacing: 0.8,
+    marginTop: 2,
+  },
+  registerTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: Theme.colors.textPrimary,
+    letterSpacing: -0.4,
+    marginBottom: 6,
+  },
+  registerSubtitle: {
+    fontSize: 13,
+    color: Theme.colors.textSecondary,
+    lineHeight: 19,
+    marginBottom: 22,
+  },
+  generalErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Theme.colors.crimsonBg,
+    borderRadius: Theme.radii.md,
     padding: 12,
-    borderRadius: 12,
-    marginBottom: 16,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: Theme.colors.crimsonBorder,
   },
   generalErrorText: {
-    color: Colors.safetyRed,
-    fontSize: 13,
-    marginLeft: 8,
     flex: 1,
+    fontSize: 13,
+    color: Theme.colors.crimson,
     fontWeight: '500',
   },
   submitButton: {
     width: '100%',
     marginTop: 8,
+    marginBottom: 20,
   },
-  footer: {
+  footerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 20,
-    marginBottom: 12,
   },
   footerText: {
-    fontSize: 14,
-    color: Colors.gray600,
+    fontSize: 13,
+    color: Theme.colors.textSecondary,
   },
-  footerLink: {
-    fontSize: 14,
+  loginLink: {
+    fontSize: 13,
     fontWeight: '700',
-    color: Colors.primary,
+    color: Theme.colors.teal,
   },
 });
 

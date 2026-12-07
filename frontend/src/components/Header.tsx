@@ -1,22 +1,25 @@
 /**
  * Header Component
- * Clean top bar header with back navigation, titles, and action triggers.
+ * Premium executive top bar with crisp typography, back navigation,
+ * status chip indicators, and contextual action triggers.
  */
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Colors from '../constants/colors';
-import { Typography, BorderRadius } from '../constants/typography';
+import Theme from '../constants/theme';
 
 interface HeaderProps {
   title: string;
   subtitle?: string;
   showBack?: boolean;
   onBackPress?: () => void;
+  badge?: string;
+  badgeType?: 'safe' | 'caution' | 'neutral';
   rightAction?: {
     icon: keyof typeof Ionicons.glyphMap;
     onPress: () => void;
     color?: string;
+    label?: string;
   };
 }
 
@@ -25,8 +28,23 @@ export const Header: React.FC<HeaderProps> = ({
   subtitle,
   showBack = false,
   onBackPress,
+  badge,
+  badgeType = 'neutral',
   rightAction,
 }) => {
+  const getBadgeStyle = () => {
+    switch (badgeType) {
+      case 'safe':
+        return { bg: Theme.colors.emeraldBg, border: Theme.colors.emeraldBorder, text: Theme.colors.emerald };
+      case 'caution':
+        return { bg: Theme.colors.amberBg, border: Theme.colors.amberBorder, text: Theme.colors.amber };
+      default:
+        return { bg: Theme.colors.canvasSubtle, border: Theme.colors.borderCard, text: Theme.colors.textSecondary };
+    }
+  };
+
+  const badgeStyle = getBadgeStyle();
+
   return (
     <View style={styles.container}>
       <View style={styles.leftRow}>
@@ -36,15 +54,22 @@ export const Header: React.FC<HeaderProps> = ({
             onPress={onBackPress}
             style={styles.backButton}
           >
-            <Ionicons name="arrow-back" size={20} color={Colors.gray800} />
+            <Ionicons name="arrow-back" size={18} color={Theme.colors.textPrimary} />
           </TouchableOpacity>
         )}
         <View style={styles.textContainer}>
-          <Text style={[Typography.h2, styles.title]} numberOfLines={1}>
-            {title}
-          </Text>
+          <View style={styles.titleRow}>
+            <Text style={styles.title} numberOfLines={1}>
+              {title}
+            </Text>
+            {badge && (
+              <View style={[styles.badgePill, { backgroundColor: badgeStyle.bg, borderColor: badgeStyle.border }]}>
+                <Text style={[styles.badgeText, { color: badgeStyle.text }]}>{badge}</Text>
+              </View>
+            )}
+          </View>
           {subtitle && (
-            <Text style={[Typography.caption, styles.subtitle]} numberOfLines={1}>
+            <Text style={styles.subtitle} numberOfLines={1}>
               {subtitle}
             </Text>
           )}
@@ -59,9 +84,14 @@ export const Header: React.FC<HeaderProps> = ({
         >
           <Ionicons
             name={rightAction.icon}
-            size={20}
-            color={rightAction.color || Colors.primary}
+            size={18}
+            color={rightAction.color || Theme.colors.teal}
           />
+          {rightAction.label && (
+            <Text style={[styles.rightActionLabel, { color: rightAction.color || Theme.colors.teal }]}>
+              {rightAction.label}
+            </Text>
+          )}
         </TouchableOpacity>
       )}
     </View>
@@ -73,11 +103,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: Colors.white,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    backgroundColor: Theme.colors.surfaceLight,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
+    borderBottomColor: Theme.colors.borderLight,
   },
   leftRow: {
     flexDirection: 'row',
@@ -87,30 +117,58 @@ const styles = StyleSheet.create({
   backButton: {
     width: 36,
     height: 36,
-    borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.gray100,
+    borderRadius: Theme.radii.sm,
+    backgroundColor: Theme.colors.canvasSubtle,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderLight,
   },
   textContainer: {
     flex: 1,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   title: {
-    color: Colors.gray900,
+    fontSize: 17,
+    fontWeight: '700',
+    color: Theme.colors.textPrimary,
+    letterSpacing: -0.3,
+  },
+  badgePill: {
+    marginLeft: 8,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: Theme.radii.full,
+    borderWidth: 1,
+  },
+  badgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
   subtitle: {
-    color: Colors.gray500,
-    marginTop: 1,
+    fontSize: 12,
+    color: Theme.colors.textSecondary,
+    marginTop: 2,
   },
   rightButton: {
-    width: 36,
-    height: 36,
-    borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.gray100,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: Theme.radii.md,
+    backgroundColor: Theme.colors.tealLight,
+    borderWidth: 1,
+    borderColor: Theme.colors.tealBorder,
+  },
+  rightActionLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginLeft: 6,
   },
 });
 

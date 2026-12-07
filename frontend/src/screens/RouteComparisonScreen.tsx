@@ -1,7 +1,9 @@
 /**
  * RouteComparisonScreen
- * Displays alternative routes ranked by safety vs. travel duration.
- * Users can compare lighting, incident density, distance, and choose their preferred path.
+ * Two-column GIS route evaluation view:
+ * - WorkspaceHeader with functional Back button and honest LIVE vs DEMO badge
+ * - Left Column: Origin-Destination summary + selectable evaluated RouteCards
+ * - Right Column: Live interactive MapViewComponent displaying all candidate corridors
  */
 import React, { useState, useEffect } from 'react';
 import {
@@ -10,19 +12,23 @@ import {
   StyleSheet,
   SafeAreaView,
   ScrollView,
-  TouchableOpacity,
+  useWindowDimensions,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import Colors from '../constants/colors';
-import Header from '../components/Header';
+import Theme from '../constants/theme';
+import AtmosphericBackground from '../components/AtmosphericBackground';
+import WorkspaceHeader from '../components/WorkspaceHeader';
 import RouteCard from '../components/RouteCard';
 import CustomButton from '../components/CustomButton';
 import LoadingIndicator from '../components/LoadingIndicator';
-import RouteService from '../services/routeService';
 import MapViewComponent from '../maps/MapViewComponent';
+import RouteService from '../services/routeService';
 import { RouteOption, LocationPoint } from '../types/route';
 
 export const RouteComparisonScreen = ({ route, navigation }: any) => {
+  const { width } = useWindowDimensions();
+  const isWideDesktop = width >= 1040;
+  const isDesktop = width >= 768;
+
   const { origin, destination } = route.params as {
     origin: LocationPoint;
     destination: LocationPoint;
@@ -62,194 +68,264 @@ export const RouteComparisonScreen = ({ route, navigation }: any) => {
   const handleStartNavigation = () => {
     navigation.navigate('MapDetail', {
       selectedRoute,
+      routes: routesList,
       origin,
       destination,
     });
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <Header
-        title="Compare Routes"
-        subtitle={`${origin.name.split(',')[0]} → ${destination.name.split(',')[0]}`}
-        showBack
-        onBackPress={() => navigation.goBack()}
-      />
+    <AtmosphericBackground variant="canvas">
+      <SafeAreaView style={styles.safeArea}>
+        <WorkspaceHeader
+          title="Evaluated Route Corridors"
+          subtitle={`${origin.name.split(',')[0]} → ${destination.name.split(',')[0]}`}
+          showBack
+          backLabel="Back"
+          onBackPress={() => {
+            if (navigation.canGoBack()) navigation.goBack();
+            else navigation.navigate('Main', { screen: 'HomeTab' });
+          }}
+          statusBadge={{
+            label: isMockData ? 'DEMO SAMPLE CORRIDORS' : 'LIVE API ROUTES',
+            tone: isMockData ? 'demo' : 'live',
+          }}
+        />
 
-      {isLoading ? (
-        <LoadingIndicator message="Evaluating street lighting and incident density..." />
-      ) : (
-        <ScrollView contentContainerStyle={styles.scrollContent}>
-          {/* Mini Interactive Route Map Preview */}
-          <View style={styles.mapContainer}>
-            <MapViewComponent
-              origin={origin.coordinates}
-              destination={destination.coordinates}
-              routes={routesList}
-              selectedRouteId={selectedRouteId}
-              onSelectRoute={(id) => setSelectedRouteId(id)}
-              style={styles.mapStyle}
-              showZoomControls={false}
-            />
+        {isLoading ? (
+          <View style={styles.centerLoading}>
+            <LoadingIndicator message="Evaluating street illumination, pedestrian density, and hazard telemetry..." />
           </View>
-
-          {/* Development / Mock Transparency Pill */}
-          {isMockData && (
-            <View style={styles.mockNoticeBar}>
-              <Ionicons name="information-circle" size={16} color={Colors.info} />
-              <Text style={styles.mockNoticeText}>
-                Showing development sample routes. Backend live routing will replace these automatically when active.
-              </Text>
-            </View>
-          )}
-
-          {/* Quick Route Count Banner */}
-          <View style={styles.summaryBar}>
-            <Text style={styles.summaryTitle}>
-              {routesList.length} Safe Travel Options Found
-            </Text>
-            <Text style={styles.summarySub}>
-              Tap any route to view details and select
-            </Text>
-          </View>
-
-          {/* List of Route Cards */}
-          {routesList.map((routeItem) => (
-            <RouteCard
-              key={routeItem.id}
-              route={routeItem}
-              isSelected={routeItem.id === selectedRouteId}
-              onSelect={() => setSelectedRouteId(routeItem.id)}
-            />
-          ))}
-
-          {/* Floating / Sticky Start Navigation Button */}
-          {selectedRoute && (
-            <View style={styles.actionCard}>
-              <View style={styles.actionInfoRow}>
-                <View>
-                  <Text style={styles.actionRouteName}>{selectedRoute.name}</Text>
-                  <Text style={styles.actionRouteSub}>
-                    {Math.round(selectedRoute.durationSeconds / 60)} min • {(selectedRoute.distanceMeters / 1000).toFixed(1)} km
-                  </Text>
+        ) : (
+          <ScrollView contentContainerStyle={[styles.scrollContent, isDesktop && styles.desktopScrollContent]}>
+            <View style={[styles.workspaceGrid, isWideDesktop && styles.wideWorkspaceGrid]}>
+              {/* Left Column: Corridor Selection */}
+              <View style={[styles.leftCol, isWideDesktop && styles.wideLeftCol]}>
+                <View style={[styles.summaryCapsule, Theme.shadows.soft]}>
+                  <View style={styles.pointRow}>
+                    <View style={styles.originDot} />
+                    <Text style={styles.pointLabel}>Origin: </Text>
+                    <Text style={styles.pointText} numberOfLines={1}>{origin.name}</Text>
+                  </View>
+                  <View style={styles.dividerLine} />
+                  <View style={styles.pointRow}>
+                    <View style={styles.destDot} />
+                    <Text style={styles.pointLabel}>Target: </Text>
+                    <Text style={styles.pointText} numberOfLines={1}>{destination.name}</Text>
+                  </View>
                 </View>
-                <View style={styles.safetyScorePill}>
-                  <Text style={styles.safetyScoreVal}>{selectedRoute.safetyScore}</Text>
-                  <Text style={styles.safetyScoreMax}>/100</Text>
+
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={styles.sectionHeaderTitle}>
+                    Ranked Alternatives ({routesList.length})
+                  </Text>
+                  <Text style={styles.sectionHeaderHint}>Select corridor to highlight</Text>
+                </View>
+
+                {routesList.map((r) => (
+                  <View key={r.id} style={{ marginBottom: 12 }}>
+                    <RouteCard
+                      route={r}
+                      isSelected={r.id === selectedRouteId}
+                      onSelect={() => setSelectedRouteId(r.id)}
+                    />
+                  </View>
+                ))}
+
+                <View style={[styles.actionDeck, Theme.shadows.card]}>
+                  <View style={styles.actionInfo}>
+                    <Text style={styles.actionRouteName}>{selectedRoute?.name || 'Selected Corridor'}</Text>
+                    <Text style={styles.actionMetrics}>
+                      {Math.round((selectedRoute?.durationSeconds || 0) / 60)} min •{' '}
+                      {((selectedRoute?.distanceMeters || 0) / 1000).toFixed(1)} km
+                    </Text>
+                  </View>
+                  <CustomButton
+                    title="Launch Spatial Navigator"
+                    onPress={handleStartNavigation}
+                    iconName="navigate-circle"
+                    variant="teal"
+                    size="large"
+                    style={{ minWidth: 210 }}
+                  />
                 </View>
               </View>
 
-              <CustomButton
-                title="Start Guided Safe Navigation"
-                onPress={handleStartNavigation}
-                iconName="navigate"
-                size="large"
-                style={styles.navigateButton}
-              />
+              {/* Right Column: Interactive Route Comparison Map */}
+              <View style={[styles.rightCol, isWideDesktop && styles.wideRightCol]}>
+                <View style={[styles.mapCard, Theme.shadows.card]}>
+                  <Text style={styles.mapTag}>CORRIDOR GEOMETRY COMPARISON</Text>
+                  <Text style={styles.mapSub}>Tap a route line or card to inspect safety tradeoffs</Text>
+                  <MapViewComponent
+                    origin={origin.coordinates}
+                    destination={destination.coordinates}
+                    routes={routesList}
+                    selectedRouteId={selectedRouteId}
+                    onSelectRoute={(id) => setSelectedRouteId(id)}
+                    style={isWideDesktop ? styles.mapDesktop : styles.mapMobile}
+                    showZoomControls
+                    showRecenterControl
+                  />
+                </View>
+              </View>
             </View>
-          )}
-        </ScrollView>
-      )}
-    </SafeAreaView>
+          </ScrollView>
+        )}
+      </SafeAreaView>
+    </AtmosphericBackground>
   );
 };
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.surfaceMuted,
+  },
+  centerLoading: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 36,
-  },
-  mapContainer: {
-    marginBottom: 12,
-  },
-  mapStyle: {
-    height: 200,
-  },
-  mockNoticeBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.infoBg,
-    borderRadius: 12,
-    padding: 10,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-  },
-  mockNoticeText: {
-    fontSize: 11,
-    color: '#1E40AF',
-    marginLeft: 6,
-    flex: 1,
-    lineHeight: 15,
-  },
-  summaryBar: {
-    marginBottom: 12,
-  },
-  summaryTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.gray900,
-  },
-  summarySub: {
-    fontSize: 12,
-    color: Colors.gray500,
-    marginTop: 2,
-  },
-  actionCard: {
-    backgroundColor: Colors.white,
-    borderRadius: 20,
     padding: 16,
-    marginTop: 10,
-    borderWidth: 1.5,
-    borderColor: Colors.accentLight,
-    shadowColor: Colors.shadowColor,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 4,
+    paddingBottom: 60,
   },
-  actionInfoRow: {
+  desktopScrollContent: {
+    padding: 24,
+  },
+  workspaceGrid: {
+    width: '100%',
+    maxWidth: 1440,
+    alignSelf: 'center',
+    flexDirection: 'column',
+    gap: 20,
+  },
+  wideWorkspaceGrid: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  leftCol: {
+    width: '100%',
+  },
+  wideLeftCol: {
+    flex: 1.1,
+  },
+  rightCol: {
+    width: '100%',
+  },
+  wideRightCol: {
+    flex: 1,
+  },
+  summaryCapsule: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: Theme.radii.md,
+    padding: 14,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderCard,
+  },
+  pointRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 14,
+  },
+  originDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: Theme.colors.teal,
+    marginRight: 8,
+  },
+  destDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: Theme.colors.crimson,
+    marginRight: 8,
+  },
+  pointLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Theme.colors.textMuted,
+  },
+  pointText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Theme.colors.textPrimary,
+    flex: 1,
+  },
+  dividerLine: {
+    height: 1,
+    backgroundColor: Theme.colors.borderLight,
+    marginVertical: 8,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+    paddingHorizontal: 4,
+  },
+  sectionHeaderTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: Theme.colors.textPrimary,
+  },
+  sectionHeaderHint: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Theme.colors.textMuted,
+  },
+  actionDeck: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: Theme.radii.lg,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderCard,
+    gap: 12,
+  },
+  actionInfo: {
+    flex: 1,
   },
   actionRouteName: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '800',
-    color: Colors.gray900,
+    color: Theme.colors.textPrimary,
+    marginBottom: 2,
   },
-  actionRouteSub: {
-    fontSize: 13,
-    color: Colors.gray600,
-    marginTop: 2,
+  actionMetrics: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Theme.colors.teal,
   },
-  safetyScorePill: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    backgroundColor: Colors.safetyGreenBg,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+  mapCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: Theme.radii.lg,
+    padding: 16,
     borderWidth: 1,
-    borderColor: Colors.safetyGreenBorder,
+    borderColor: Theme.colors.borderCard,
   },
-  safetyScoreVal: {
-    fontSize: 16,
+  mapTag: {
+    fontSize: 10,
     fontWeight: '800',
-    color: Colors.safetyGreen,
+    color: Theme.colors.textMuted,
+    letterSpacing: 0.7,
   },
-  safetyScoreMax: {
-    fontSize: 11,
-    color: Colors.safetyGreen,
+  mapSub: {
+    fontSize: 12,
+    color: Theme.colors.textSecondary,
+    marginTop: 2,
+    marginBottom: 12,
   },
-  navigateButton: {
-    width: '100%',
+  mapDesktop: {
+    height: 540,
+    borderRadius: Theme.radii.md,
+  },
+  mapMobile: {
+    height: 300,
+    borderRadius: Theme.radii.md,
   },
 });
 

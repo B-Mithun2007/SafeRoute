@@ -1,6 +1,7 @@
 /**
  * LoginScreen
- * User login interface with email/password validation, show/hide password, and error handling.
+ * Executive authentication gateway with dual-mode dark glass styling,
+ * real-time validation, and protected session creation.
  */
 import React, { useState } from 'react';
 import {
@@ -12,14 +13,19 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Colors from '../constants/colors';
+import Theme from '../constants/theme';
+import AtmosphericBackground from '../components/AtmosphericBackground';
 import InputField from '../components/InputField';
 import CustomButton from '../components/CustomButton';
 import { useAuth } from '../context/AuthContext';
 
 export const LoginScreen = ({ navigation }: any) => {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 768;
+
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -46,7 +52,6 @@ export const LoginScreen = ({ navigation }: any) => {
   };
 
   const handleLogin = async () => {
-    // Guard against multiple submissions while request is in flight
     if (isLoading) return;
     if (!validate()) return;
 
@@ -54,212 +59,262 @@ export const LoginScreen = ({ navigation }: any) => {
     setErrors({});
     try {
       await login(email.trim(), password);
-      // AppNavigator automatically switches to the authenticated Main stack
-      // when AuthContext updates isAuthenticated to true.
     } catch (err: any) {
-      let errorMessage = 'Login failed. Please verify your credentials or network connection.';
+      let errorMessage = 'Login failed. Please verify your credentials or server connectivity.';
 
       if (err?.status === 401) {
-        errorMessage = err.message || 'Incorrect email or password. Please verify your credentials.';
+        errorMessage = 'Incorrect email or password. Please verify your credentials.';
       } else if (err?.status === 404) {
-        errorMessage = 'Authentication service endpoint not found (404). Please ensure the backend is running.';
-      } else if (err?.status === 400 || err?.status === 422) {
-        errorMessage = err.message || 'Invalid login details. Please check your email and password format.';
-      } else if (err?.status === 403) {
-        errorMessage = err.message || 'Account is inactive. Please contact support.';
+        errorMessage = 'Authentication endpoint not found. Please ensure backend is active.';
       } else if (err?.isNetworkError) {
-        errorMessage = 'Unable to reach SafeRoute backend. Please check your network connection or server status.';
+        errorMessage = 'Backend is unreachable. Please verify network connection.';
       } else if (err?.message) {
         errorMessage = err.message;
       }
 
-      setErrors({
-        general: errorMessage,
-      });
+      setErrors({ general: errorMessage });
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1 }}
-      >
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-          {/* Header Branding */}
-          <View style={styles.header}>
-            <View style={styles.logoBadge}>
-              <Ionicons name="shield-checkmark" size={32} color={Colors.white} />
-            </View>
-            <Text style={styles.title}>Welcome Back</Text>
-            <Text style={styles.subtitle}>Sign in to navigate with personalized safety intelligence</Text>
-          </View>
-
-          {/* Form */}
-          <View style={styles.formCard}>
-            {errors.general && (
-              <View style={styles.generalErrorBox}>
-                <Ionicons name="alert-circle" size={18} color={Colors.safetyRed} />
-                <Text style={styles.generalErrorText}>{errors.general}</Text>
+    <AtmosphericBackground variant="obsidian">
+      <SafeAreaView style={styles.safeArea}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.keyboardView}
+        >
+          <ScrollView
+            contentContainerStyle={[styles.scrollContent, isDesktop && styles.desktopScrollContent]}
+            keyboardShouldPersistTaps="handled"
+          >
+            {/* Authenticated Portal Container */}
+            <View style={[styles.loginCard, isDesktop && styles.desktopLoginCard, Theme.shadows.floating]}>
+              {/* Brand Emblem */}
+              <View style={styles.brandRow}>
+                <View style={styles.logoBadge}>
+                  <Ionicons name="shield-half" size={24} color={Theme.colors.teal} />
+                </View>
+                <View>
+                  <View style={styles.titleRow}>
+                    <Text style={styles.brandTitle}>SafeRoute</Text>
+                    <View style={styles.proPill}>
+                      <Text style={styles.proPillText}>PRO</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.brandTagline}>GEOSPATIAL SAFETY PLATFORM</Text>
+                </View>
               </View>
-            )}
 
-            <InputField
-              label="Email Address"
-              placeholder="e.g. priya.sharma@example.com"
-              value={email}
-              onChangeText={(text) => {
-                setEmail(text);
-                if (errors.email) setErrors({ ...errors, email: undefined });
-              }}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              iconName="mail-outline"
-              error={errors.email}
-            />
+              <Text style={styles.loginTitle}>Welcome Back</Text>
+              <Text style={styles.loginSubtitle}>
+                Access real-time navigation telemetry, hazard alerts, and emergency dispatch.
+              </Text>
 
-            <InputField
-              label="Password"
-              placeholder="Enter your account password"
-              value={password}
-              onChangeText={(text) => {
-                setPassword(text);
-                if (errors.password) setErrors({ ...errors, password: undefined });
-              }}
-              isPassword
-              iconName="lock-closed-outline"
-              error={errors.password}
-            />
+              {/* General Error Banner */}
+              {errors.general && (
+                <View style={styles.generalErrorBanner}>
+                  <Ionicons name="alert-circle" size={16} color={Theme.colors.crimson} style={{ marginRight: 8 }} />
+                  <Text style={styles.generalErrorText}>{errors.general}</Text>
+                </View>
+              )}
 
-            <TouchableOpacity
-              onPress={() => navigation.navigate('ForgotPassword')}
-              style={styles.forgotPasswordButton}
-            >
-              <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
-            </TouchableOpacity>
+              {/* Credentials Fields */}
+              <InputField
+                label="VERIFIED EMAIL"
+                placeholder="name@organization.com"
+                value={email}
+                onChangeText={(text) => {
+                  setEmail(text);
+                  if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+                }}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                iconName="mail-outline"
+                error={errors.email}
+              />
 
-            <CustomButton
-              title="Sign In"
-              onPress={handleLogin}
-              isLoading={isLoading}
-              disabled={isLoading}
-              size="large"
-              style={styles.submitButton}
-            />
-          </View>
+              <InputField
+                label="ACCOUNT PASSWORD"
+                placeholder="Enter password"
+                value={password}
+                onChangeText={(text) => {
+                  setPassword(text);
+                  if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+                }}
+                isPassword
+                iconName="lock-closed-outline"
+                error={errors.password}
+              />
 
-          {/* Register Link Footer */}
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>Don't have an account? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Register')}>
-              <Text style={styles.footerLink}>Create Account</Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+              {/* Forgot Password */}
+              <TouchableOpacity
+                onPress={() => navigation.navigate('ForgotPassword')}
+                style={styles.forgotPasswordTouch}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.forgotPasswordText}>Forgot credentials?</Text>
+              </TouchableOpacity>
+
+              {/* Submit CTA */}
+              <CustomButton
+                title="Authenticate & Launch"
+                onPress={handleLogin}
+                isLoading={isLoading}
+                iconName="log-in-outline"
+                size="large"
+                variant="teal"
+                style={styles.loginButton}
+              />
+
+              {/* Bottom Switcher */}
+              <View style={styles.footerRow}>
+                <Text style={styles.footerText}>New to SafeRoute? </Text>
+                <TouchableOpacity onPress={() => navigation.navigate('Register')} activeOpacity={0.7}>
+                  <Text style={styles.registerLink}>Create Account</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </AtmosphericBackground>
   );
 };
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.surfaceMuted,
+  },
+  keyboardView: {
+    flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingVertical: 24,
-    justifyContent: 'center',
     flexGrow: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
   },
-  header: {
+  desktopScrollContent: {
+    paddingVertical: 48,
+  },
+  loginCard: {
+    width: '100%',
+    maxWidth: 440,
+    backgroundColor: '#FFFFFF',
+    borderRadius: Theme.radii.lg,
+    padding: 32,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderLight,
+  },
+  desktopLoginCard: {
+    padding: 36,
+  },
+  brandRow: {
+    flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 24,
   },
   logoBadge: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    backgroundColor: Colors.primary,
+    width: 44,
+    height: 44,
+    borderRadius: Theme.radii.md,
+    backgroundColor: 'rgba(13, 148, 136, 0.12)',
+    borderWidth: 1,
+    borderColor: Theme.colors.tealBorder,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
+    marginRight: 14,
   },
-  title: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: Colors.gray900,
-    marginBottom: 6,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: Colors.gray600,
-    textAlign: 'center',
-    paddingHorizontal: 16,
-  },
-  formCard: {
-    backgroundColor: Colors.white,
-    borderRadius: 20,
-    padding: 20,
-    shadowColor: Colors.shadowColor,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: Colors.gray200,
-  },
-  generalErrorBox: {
+  titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.safetyRedBg,
-    borderColor: Colors.safetyRedBorder,
+  },
+  brandTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: Theme.colors.textPrimary,
+    letterSpacing: -0.5,
+  },
+  proPill: {
+    marginLeft: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: Theme.radii.xs,
+    backgroundColor: Theme.colors.tealLight,
     borderWidth: 1,
+    borderColor: Theme.colors.tealBorder,
+  },
+  proPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: Theme.colors.teal,
+    letterSpacing: 0.8,
+  },
+  brandTagline: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: Theme.colors.textMuted,
+    letterSpacing: 0.8,
+    marginTop: 2,
+  },
+  loginTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: Theme.colors.textPrimary,
+    letterSpacing: -0.4,
+    marginBottom: 6,
+  },
+  loginSubtitle: {
+    fontSize: 13,
+    color: Theme.colors.textSecondary,
+    lineHeight: 19,
+    marginBottom: 24,
+  },
+  generalErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Theme.colors.crimsonBg,
+    borderRadius: Theme.radii.md,
     padding: 12,
-    borderRadius: 12,
-    marginBottom: 16,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: Theme.colors.crimsonBorder,
   },
   generalErrorText: {
-    color: Colors.safetyRed,
-    fontSize: 13,
-    marginLeft: 8,
     flex: 1,
+    fontSize: 13,
+    color: Theme.colors.crimson,
     fontWeight: '500',
   },
-  forgotPasswordButton: {
+  forgotPasswordTouch: {
     alignSelf: 'flex-end',
     marginBottom: 20,
     marginTop: -4,
   },
   forgotPasswordText: {
-    fontSize: 13,
-    color: Colors.primary,
+    fontSize: 12,
+    color: Theme.colors.teal,
     fontWeight: '600',
   },
-  submitButton: {
+  loginButton: {
     width: '100%',
+    marginBottom: 20,
   },
-  footer: {
+  footerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 24,
   },
   footerText: {
-    fontSize: 14,
-    color: Colors.gray600,
+    fontSize: 13,
+    color: Theme.colors.textSecondary,
   },
-  footerLink: {
-    fontSize: 14,
+  registerLink: {
+    fontSize: 13,
     fontWeight: '700',
-    color: Colors.primary,
+    color: Theme.colors.teal,
   },
 });
 

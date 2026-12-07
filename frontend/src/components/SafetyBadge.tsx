@@ -1,12 +1,11 @@
 /**
  * SafetyBadge Component
- * Displays color-coded risk indicator and numerical safety score.
+ * Precision geospatial safety indicator pill and score badge.
  */
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Colors from '../constants/colors';
-import { BorderRadius } from '../constants/typography';
+import Theme from '../constants/theme';
 import { RiskLevel } from '../types/route';
 
 interface SafetyBadgeProps {
@@ -26,42 +25,41 @@ export const SafetyBadge: React.FC<SafetyBadgeProps> = ({
     switch (riskLevel) {
       case 'LOW_RISK':
         return {
-          bg: Colors.safetyGreenBg,
-          border: Colors.safetyGreenBorder,
-          text: Colors.safetyGreen,
-          label: 'Low Risk',
+          bg: Theme.colors.emeraldBg,
+          border: Theme.colors.emeraldBorder,
+          text: Theme.colors.emerald,
+          label: 'Optimal Corridor',
           icon: 'shield-checkmark' as const,
         };
       case 'MODERATE_RISK':
         return {
-          bg: Colors.safetyYellowBg,
-          border: Colors.safetyYellowBorder,
-          text: Colors.safetyYellow,
-          label: 'Moderate Risk',
+          bg: Theme.colors.amberBg,
+          border: Theme.colors.amberBorder,
+          text: Theme.colors.amber,
+          label: 'Caution Required',
           icon: 'alert-circle' as const,
         };
       case 'HIGH_RISK':
       case 'ELEVATED_RISK':
         return {
-          bg: Colors.safetyRedBg,
-          border: Colors.safetyRedBorder,
-          text: Colors.safetyRed,
-          label: 'Higher Risk',
+          bg: Theme.colors.crimsonBg,
+          border: Theme.colors.crimsonBorder,
+          text: Theme.colors.crimson,
+          label: 'High Hazard Zone',
           icon: 'warning' as const,
         };
       default:
         return {
-          bg: Colors.gray100,
-          border: Colors.gray300,
-          text: Colors.gray600,
-          label: 'Unknown',
+          bg: Theme.colors.canvasSubtle,
+          border: Theme.colors.borderCard,
+          text: Theme.colors.textMuted,
+          label: 'Unverified Area',
           icon: 'help-circle' as const,
         };
     }
   };
 
   const config = getBadgeConfig();
-
   const isSmall = size === 'small';
   const isLarge = size === 'large';
 
@@ -80,23 +78,37 @@ export const SafetyBadge: React.FC<SafetyBadgeProps> = ({
       {showIcon && (
         <Ionicons
           name={config.icon}
-          size={isSmall ? 11 : isLarge ? 15 : 13}
+          size={isSmall ? 12 : isLarge ? 16 : 14}
           color={config.text}
-          style={{ marginRight: 4 }}
+          style={styles.icon}
         />
       )}
       <Text
         style={[
-          styles.text,
+          styles.labelText,
           {
             color: config.text,
             fontSize: isSmall ? 10 : isLarge ? 13 : 11,
           },
         ]}
       >
-        {score !== undefined ? `${score}/100 • ` : ''}
         {config.label}
       </Text>
+      {typeof score === 'number' && (
+        <View style={[styles.scorePill, { backgroundColor: config.border }]}>
+          <Text
+            style={[
+              styles.scoreText,
+              {
+                color: config.text,
+                fontSize: isSmall ? 10 : isLarge ? 12 : 11,
+              },
+            ]}
+          >
+            {Math.round(score)}
+          </Text>
+        </View>
+      )}
     </View>
   );
 };
@@ -105,13 +117,25 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: BorderRadius.full,
+    borderRadius: Theme.radii.full,
     borderWidth: 1,
     alignSelf: 'flex-start',
   },
-  text: {
+  icon: {
+    marginRight: 5,
+  },
+  labelText: {
     fontWeight: '700',
-    letterSpacing: 0.2,
+    letterSpacing: -0.1,
+  },
+  scorePill: {
+    marginLeft: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: Theme.radii.full,
+  },
+  scoreText: {
+    fontWeight: '800',
   },
 });
 

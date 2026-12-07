@@ -13,6 +13,7 @@ export type RootStackParamList = {
     target: 'origin' | 'destination';
     currentOrigin?: LocationPoint;
     currentDestination?: LocationPoint;
+    returnScreen?: 'MapDetail' | 'MapTab' | 'RouteComparison';
   };
   RouteComparison: {
     origin: LocationPoint;
@@ -22,9 +23,12 @@ export type RootStackParamList = {
     selectedRoute?: RouteOption;
     origin?: LocationPoint;
     destination?: LocationPoint;
+    routes?: RouteOption[];
+    mode?: 'navigate' | 'pick_report_location';
   };
   IncidentReport: {
     prefillLocation?: LocationPoint;
+    pickedLocation?: LocationPoint;
   };
   Preferences: undefined;
   SOS: undefined;
@@ -39,8 +43,17 @@ export type AuthStackParamList = {
 
 export type MainTabParamList = {
   HomeTab: undefined;
-  MapTab: undefined;
-  ReportsTab: undefined;
+  MapTab: {
+    selectedRoute?: RouteOption;
+    origin?: LocationPoint;
+    destination?: LocationPoint;
+    routes?: RouteOption[];
+    mode?: 'navigate' | 'pick_report_location';
+  } | undefined;
+  ReportsTab: {
+    prefillLocation?: LocationPoint;
+    pickedLocation?: LocationPoint;
+  } | undefined;
   SafetyTab: undefined;
   ProfileTab: undefined;
 };

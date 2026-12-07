@@ -1,12 +1,13 @@
 /**
  * ProfileScreen (Security & Identity Management)
- * Transformed with:
- * - Ambient atmospheric backdrop & centered responsive layout
- * - Luminescent verified member card with avatar
- * - Clean grouped settings for Safety Preferences & Emergency SOS Contacts
- * - Privacy protection disclosures & authenticated logout
+ * Enterprise two-column account & security management console:
+ * - WorkspaceHeader with session verification indicator
+ * - Left Column: Verified Account Card, JWT Session Telemetry, Device Alert Switches,
+ *   and cross-platform Sign Out flow
+ * - Right Column: Active Routing Safety Filters summary, Trusted Emergency Contacts,
+ *   and Live Backend Health & Zero-Knowledge Privacy Disclosures
  */
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -22,27 +23,50 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import Theme from '../constants/theme';
 import AtmosphericBackground from '../components/AtmosphericBackground';
-import Header from '../components/Header';
+import WorkspaceHeader from '../components/WorkspaceHeader';
+import CustomButton from '../components/CustomButton';
 import { useAuth } from '../context/AuthContext';
+import { usePreferences } from '../context/PreferencesContext';
+import EmergencyService from '../services/emergencyService';
+import HealthService, { HealthCheckResponse } from '../services/healthService';
 import { Config } from '../constants/config';
+import { EmergencyContact } from '../types/user';
 
 export const ProfileScreen = ({ navigation }: any) => {
   const { width } = useWindowDimensions();
+  const isWideDesktop = width >= 1040;
   const isDesktop = width >= 768;
 
-  const { user, logout } = useAuth();
+  const { user, token, logout } = useAuth();
+  const { preferences } = usePreferences();
+
   const [pushNotifications, setPushNotifications] = useState(true);
   const [offlineDataCaching, setOfflineDataCaching] = useState(true);
+  const [contacts, setContacts] = useState<EmergencyContact[]>([]);
+  const [healthStatus, setHealthStatus] = useState<HealthCheckResponse | null>(null);
+  const [isCheckingHealth, setIsCheckingHealth] = useState(false);
+
+  useEffect(() => {
+    EmergencyService.getContacts().then(setContacts).catch(() => {});
+    runHealthDiagnostic();
+  }, []);
+
+  const runHealthDiagnostic = async () => {
+    setIsCheckingHealth(true);
+    const res = await HealthService.check();
+    setHealthStatus(res);
+    setIsCheckingHealth(false);
+  };
 
   const handleLogout = () => {
     if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined' && window.confirm('Are you sure you want to log out of SafeRoute-AI?')) {
+      if (typeof window !== 'undefined' && window.confirm('Are you sure you want to sign out of SafeRoute?')) {
         void logout();
       }
       return;
     }
 
-    Alert.alert('Sign Out', 'Are you sure you want to log out of SafeRoute-AI?', [
+    Alert.alert('Sign Out', 'Are you sure you want to sign out of SafeRoute?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Sign Out',
@@ -54,159 +78,264 @@ export const ProfileScreen = ({ navigation }: any) => {
     ]);
   };
 
-  const handleAbout = () => {
-    Alert.alert(
-      'About SafeRoute-AI',
-      `SafeRoute-AI v${Config.VERSION}\n\nBuilt for personal safety navigation using real-time illumination, pedestrian activity, and incident risk analysis.\n\nBackend: FastAPI & Scikit-Learn\nFrontend: React Native & Expo`,
-      [{ text: 'OK' }]
-    );
-  };
-
   return (
     <AtmosphericBackground variant="canvas">
       <SafeAreaView style={styles.safeArea}>
-        <Header title="Security & Profile" subtitle="Manage your authenticated safety settings" />
+        <WorkspaceHeader
+          title="Security & Profile"
+          subtitle="Authenticated identity, routing safeguards, and backend session telemetry"
+          statusBadge={{
+            label: token ? 'JWT SESSION ACTIVE' : 'NO ACTIVE SESSION',
+            tone: token ? 'live' : 'caution',
+          }}
+          actions={[
+            {
+              label: 'Routing Filters',
+              icon: 'options-outline',
+              onPress: () => navigation.navigate('Preferences'),
+            },
+            {
+              label: 'SOS Contacts',
+              icon: 'alert-circle',
+              variant: 'danger',
+              onPress: () => navigation.navigate('SOS'),
+            },
+          ]}
+        />
 
         <ScrollView contentContainerStyle={[styles.scrollContent, isDesktop && styles.desktopScrollContent]}>
-          <View style={[styles.profileDeck, isDesktop && styles.desktopProfileDeck]}>
-            {/* User Verified Card */}
-            <View style={[styles.userCard, Theme.shadows.card]}>
-              <View style={styles.avatarCircle}>
-                <Text style={styles.avatarLetter}>
-                  {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
-                </Text>
-              </View>
-
-              <View style={styles.userInfo}>
-                <Text style={styles.userName}>{user?.name || 'Verified Member'}</Text>
-                <Text style={styles.userEmail}>{user?.email || 'user@saferoute.ai'}</Text>
-                {user?.phone && (
-                  <View style={styles.phoneRow}>
-                    <Ionicons name="call-outline" size={12} color={Theme.colors.teal} />
-                    <Text style={styles.userPhone}>{user.phone}</Text>
+          <View style={[styles.workspaceGrid, isWideDesktop && styles.wideWorkspaceGrid]}>
+            {/* LEFT COLUMN: Identity, Session & Device Controls */}
+            <View style={[styles.col, isWideDesktop && styles.leftCol]}>
+              {/* Verified Member Card */}
+              <View style={[styles.panelCard, Theme.shadows.card]}>
+                <View style={styles.userRow}>
+                  <View style={styles.avatarCircle}>
+                    <Text style={styles.avatarLetter}>
+                      {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
+                    </Text>
                   </View>
-                )}
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.userName}>{user?.name || 'Verified Member'}</Text>
+                    <Text style={styles.userEmail}>{user?.email || 'Not signed in'}</Text>
+                    {user?.phone && (
+                      <View style={styles.phoneRow}>
+                        <Ionicons name="call-outline" size={12} color={Theme.colors.teal} />
+                        <Text style={styles.userPhone}>{user.phone}</Text>
+                      </View>
+                    )}
+                  </View>
+                  <View style={styles.verifiedPill}>
+                    <Ionicons name="shield-checkmark" size={13} color={Theme.colors.emerald} />
+                    <Text style={styles.verifiedText}>ACTIVE</Text>
+                  </View>
+                </View>
+
+                <View style={styles.sessionGrid}>
+                  <View style={styles.sessionBox}>
+                    <Text style={styles.sessionKey}>MEMBER ID</Text>
+                    <Text style={styles.sessionVal} numberOfLines={1}>
+                      {user?.id || 'Session Local'}
+                    </Text>
+                  </View>
+                  <View style={styles.sessionBox}>
+                    <Text style={styles.sessionKey}>TOKEN STORAGE</Text>
+                    <Text style={styles.sessionVal}>
+                      {Platform.OS === 'web' ? 'Web AsyncStorage' : 'SecureStore Vault'}
+                    </Text>
+                  </View>
+                </View>
               </View>
 
-              <View style={styles.verifiedBadge}>
-                <Ionicons name="shield-checkmark" size={14} color={Theme.colors.emerald} />
-                <Text style={styles.verifiedBadgeText}>VERIFIED</Text>
-              </View>
-            </View>
+              {/* Device Preferences */}
+              <View style={[styles.panelCard, Theme.shadows.soft]}>
+                <Text style={styles.sectionHeader}>DEVICE & ALERT SETTINGS</Text>
 
-            {/* Safety & Navigation Group */}
-            <Text style={styles.sectionTitle}>SAFETY PROTOCOLS & CONTACTS</Text>
-            <View style={[styles.card, Theme.shadows.soft]}>
+                <View style={styles.switchRow}>
+                  <View style={styles.switchTexts}>
+                    <Text style={styles.rowTitle}>Proximity Hazard Radar Alerts</Text>
+                    <Text style={styles.rowSub}>
+                      Warn when entering corridors with active safety reports
+                    </Text>
+                  </View>
+                  <Switch
+                    value={pushNotifications}
+                    onValueChange={setPushNotifications}
+                    trackColor={{ false: Theme.colors.borderCard, true: Theme.colors.teal }}
+                    thumbColor="#FFFFFF"
+                  />
+                </View>
+
+                <View style={styles.divider} />
+
+                <View style={styles.switchRow}>
+                  <View style={styles.switchTexts}>
+                    <Text style={styles.rowTitle}>Offline Route Caching</Text>
+                    <Text style={styles.rowSub}>
+                      Retain recent destination evaluations in persistent device storage
+                    </Text>
+                  </View>
+                  <Switch
+                    value={offlineDataCaching}
+                    onValueChange={setOfflineDataCaching}
+                    trackColor={{ false: Theme.colors.borderCard, true: Theme.colors.teal }}
+                    thumbColor="#FFFFFF"
+                  />
+                </View>
+              </View>
+
+              {/* Sign Out Action */}
               <TouchableOpacity
-                style={styles.menuRow}
-                onPress={() => navigation.navigate('Preferences')}
-                activeOpacity={0.7}
+                style={[styles.logoutCard, Theme.shadows.soft]}
+                onPress={handleLogout}
+                activeOpacity={0.8}
               >
-                <View style={styles.menuIconBox}>
-                  <Ionicons name="options" size={18} color={Theme.colors.teal} />
-                </View>
-                <View style={styles.menuTexts}>
-                  <Text style={styles.menuTitle}>Travel Safety Preferences</Text>
-                  <Text style={styles.menuSub}>Well-lit routes, lighting priority, avoid isolated areas</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={16} color={Theme.colors.borderLight} />
-              </TouchableOpacity>
-
-              <View style={styles.divider} />
-
-              <TouchableOpacity
-                style={styles.menuRow}
-                onPress={() => navigation.navigate('SOS')}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.menuIconBox, { backgroundColor: Theme.colors.crimsonBg }]}>
-                  <Ionicons name="alert-circle" size={18} color={Theme.colors.crimson} />
-                </View>
-                <View style={styles.menuTexts}>
-                  <Text style={styles.menuTitle}>Emergency Trusted Contacts & SOS</Text>
-                  <Text style={styles.menuSub}>Manage emergency contacts and live SMS coordinate sharing</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={16} color={Theme.colors.borderLight} />
+                <Ionicons name="log-out-outline" size={18} color={Theme.colors.crimson} />
+                <Text style={styles.logoutText}>Sign Out of SafeRoute</Text>
               </TouchableOpacity>
             </View>
 
-            {/* System Preferences */}
-            <Text style={styles.sectionTitle}>DEVICE PREFERENCES</Text>
-            <View style={[styles.card, Theme.shadows.soft]}>
-              <View style={styles.switchRow}>
-                <View style={styles.menuTexts}>
-                  <Text style={styles.menuTitle}>Proximity Hazard Radar Alerts</Text>
-                  <Text style={styles.menuSub}>Notify with sound when walking near recently logged hazards</Text>
+            {/* RIGHT COLUMN: Safety Routing Preferences, Contacts, Diagnostics */}
+            <View style={[styles.col, isWideDesktop && styles.rightCol]}>
+              {/* Active Routing Safety Profile */}
+              <View style={[styles.panelCard, Theme.shadows.card]}>
+                <View style={styles.cardHeaderRow}>
+                  <View>
+                    <Text style={styles.sectionHeader}>ACTIVE SAFETY ROUTING PROFILE</Text>
+                    <Text style={styles.rowTitle}>
+                      Mode:{' '}
+                      {preferences.safetyPriority === 'safety_first'
+                        ? 'Safety First (Strict)'
+                        : preferences.safetyPriority === 'balanced'
+                        ? 'Balanced Optimization'
+                        : 'Shortest Duration'}
+                    </Text>
+                  </View>
+                  <CustomButton
+                    title="Configure"
+                    size="small"
+                    variant="secondary"
+                    iconName="options-outline"
+                    onPress={() => navigation.navigate('Preferences')}
+                  />
                 </View>
-                <Switch
-                  value={pushNotifications}
-                  onValueChange={setPushNotifications}
-                  trackColor={{ false: Theme.colors.borderLight, true: Theme.colors.teal }}
-                  thumbColor="#FFFFFF"
-                />
+
+                <View style={styles.badgesWrap}>
+                  <View style={[styles.prefChip, preferences.preferWellLit && styles.prefChipOn]}>
+                    <Ionicons
+                      name={preferences.preferWellLit ? 'checkmark-circle' : 'close-circle'}
+                      size={13}
+                      color={preferences.preferWellLit ? Theme.colors.emerald : Theme.colors.textMuted}
+                    />
+                    <Text style={styles.prefChipText}>Prioritize Street Lighting</Text>
+                  </View>
+                  <View style={[styles.prefChip, preferences.avoidIsolated && styles.prefChipOn]}>
+                    <Ionicons
+                      name={preferences.avoidIsolated ? 'checkmark-circle' : 'close-circle'}
+                      size={13}
+                      color={preferences.avoidIsolated ? Theme.colors.emerald : Theme.colors.textMuted}
+                    />
+                    <Text style={styles.prefChipText}>Bypass Isolated Roads</Text>
+                  </View>
+                  <View style={[styles.prefChip, preferences.preferPublicActivity && styles.prefChipOn]}>
+                    <Ionicons
+                      name={preferences.preferPublicActivity ? 'checkmark-circle' : 'close-circle'}
+                      size={13}
+                      color={preferences.preferPublicActivity ? Theme.colors.emerald : Theme.colors.textMuted}
+                    />
+                    <Text style={styles.prefChipText}>Public Transit Hubs</Text>
+                  </View>
+                  <View style={[styles.prefChip, preferences.avoidRecentIncidents && styles.prefChipOn]}>
+                    <Ionicons
+                      name={preferences.avoidRecentIncidents ? 'checkmark-circle' : 'close-circle'}
+                      size={13}
+                      color={preferences.avoidRecentIncidents ? Theme.colors.emerald : Theme.colors.textMuted}
+                    />
+                    <Text style={styles.prefChipText}>Avoid Recent Hazards</Text>
+                  </View>
+                </View>
               </View>
 
-              <View style={styles.divider} />
-
-              <View style={styles.switchRow}>
-                <View style={styles.menuTexts}>
-                  <Text style={styles.menuTitle}>Offline Safety Cache</Text>
-                  <Text style={styles.menuSub}>Cache frequent route evaluations in local persistent storage</Text>
+              {/* Emergency Contacts Summary */}
+              <View style={[styles.panelCard, Theme.shadows.soft]}>
+                <View style={styles.cardHeaderRow}>
+                  <View>
+                    <Text style={styles.sectionHeader}>TRUSTED EMERGENCY CONTACTS</Text>
+                    <Text style={styles.rowTitle}>{contacts.length} Designated SOS Recipients</Text>
+                  </View>
+                  <CustomButton
+                    title="Manage SOS"
+                    size="small"
+                    variant="danger"
+                    iconName="alert-circle"
+                    onPress={() => navigation.navigate('SOS')}
+                  />
                 </View>
-                <Switch
-                  value={offlineDataCaching}
-                  onValueChange={setOfflineDataCaching}
-                  trackColor={{ false: Theme.colors.borderLight, true: Theme.colors.teal }}
-                  thumbColor="#FFFFFF"
-                />
+
+                {contacts.map((c) => (
+                  <View key={c.id} style={styles.contactRow}>
+                    <View style={styles.contactAvatar}>
+                      <Text style={styles.contactInitial}>{c.name.charAt(0)}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.contactName}>{c.name}</Text>
+                      <Text style={styles.contactMeta}>{c.phone} • {c.relationship}</Text>
+                    </View>
+                    {c.isPrimary && (
+                      <View style={styles.primaryTag}>
+                        <Text style={styles.primaryTagText}>PRIMARY</Text>
+                      </View>
+                    )}
+                  </View>
+                ))}
+              </View>
+
+              {/* Live Backend & Privacy Diagnostics */}
+              <View style={[styles.panelCard, Theme.shadows.soft]}>
+                <View style={styles.cardHeaderRow}>
+                  <View>
+                    <Text style={styles.sectionHeader}>BACKEND & PRIVACY DIAGNOSTICS</Text>
+                    <Text style={styles.rowSub}>Target Host: {Config.API_BASE_URL}</Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={runHealthDiagnostic}
+                    style={styles.diagBtn}
+                    disabled={isCheckingHealth}
+                  >
+                    <Ionicons name="refresh" size={14} color={Theme.colors.teal} />
+                    <Text style={styles.diagBtnText}>
+                      {isCheckingHealth ? 'Pinging...' : 'Test API'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.diagBox}>
+                  <View style={styles.diagRow}>
+                    <Text style={styles.diagKey}>API Health Status</Text>
+                    <Text
+                      style={[
+                        styles.diagVal,
+                        { color: healthStatus?.isHealthy ? Theme.colors.emerald : Theme.colors.crimson },
+                      ]}
+                    >
+                      {healthStatus
+                        ? healthStatus.isHealthy
+                          ? `Healthy (${healthStatus.service || 'FastAPI'})`
+                          : `Unreachable (${healthStatus.httpStatus || 'Network'})`
+                        : 'Checking...'}
+                    </Text>
+                  </View>
+                  <View style={styles.diagRow}>
+                    <Text style={styles.diagKey}>Anonymous Dispatch</Text>
+                    <Text style={styles.diagVal}>Strips user identity from public feeds</Text>
+                  </View>
+                  <View style={styles.diagRow}>
+                    <Text style={styles.diagKey}>App Version</Text>
+                    <Text style={styles.diagVal}>SafeRoute v{Config.VERSION}</Text>
+                  </View>
+                </View>
               </View>
             </View>
-
-            {/* Legal & App Information */}
-            <Text style={styles.sectionTitle}>DATA PRIVACY & SYSTEM</Text>
-            <View style={[styles.card, Theme.shadows.soft]}>
-              <TouchableOpacity style={styles.menuRow} onPress={handleAbout} activeOpacity={0.7}>
-                <View style={styles.menuIconBox}>
-                  <Ionicons name="information-circle" size={18} color={Theme.colors.teal} />
-                </View>
-                <View style={styles.menuTexts}>
-                  <Text style={styles.menuTitle}>System Architecture & About</Text>
-                  <Text style={styles.menuSub}>AI risk prediction model, version, and platform info</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={16} color={Theme.colors.borderLight} />
-              </TouchableOpacity>
-
-              <View style={styles.divider} />
-
-              <TouchableOpacity
-                style={styles.menuRow}
-                activeOpacity={0.7}
-                onPress={() =>
-                  Alert.alert(
-                    'Data & Privacy Policy',
-                    'SafeRoute-AI never sells or publicizes personal GPS coordinates. Hazard reports submitted with anonymous mode enabled strip all user IDs.',
-                    [{ text: 'Understood' }]
-                  )
-                }
-              >
-                <View style={styles.menuIconBox}>
-                  <Ionicons name="lock-closed" size={18} color={Theme.colors.teal} />
-                </View>
-                <View style={styles.menuTexts}>
-                  <Text style={styles.menuTitle}>Zero-Knowledge Privacy Policy</Text>
-                  <Text style={styles.menuSub}>How user telemetry and community reports are safeguarded</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={16} color={Theme.colors.borderLight} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Sign Out Button */}
-            <TouchableOpacity style={styles.logoutBtn} activeOpacity={0.8} onPress={handleLogout}>
-              <Ionicons name="log-out-outline" size={18} color={Theme.colors.crimson} style={{ marginRight: 8 }} />
-              <Text style={styles.logoutText}>Sign Out of SafeRoute</Text>
-            </TouchableOpacity>
-
-            <Text style={styles.versionLabel}>SafeRoute-AI • v{Config.VERSION} Lumina Edition</Text>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -219,40 +348,55 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 60,
+    padding: 16,
+    paddingBottom: 80,
   },
   desktopScrollContent: {
-    paddingHorizontal: 36,
-    paddingTop: 24,
+    padding: 24,
+    paddingBottom: 48,
   },
-  profileDeck: {
+  workspaceGrid: {
     width: '100%',
-  },
-  desktopProfileDeck: {
-    maxWidth: 720,
+    maxWidth: 1440,
     alignSelf: 'center',
+    flexDirection: 'column',
+    gap: 20,
   },
-  userCard: {
+  wideWorkspaceGrid: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  col: {
+    width: '100%',
+    gap: 16,
+  },
+  leftCol: {
+    flex: 0.95,
+  },
+  rightCol: {
+    flex: 1.15,
+  },
+  panelCard: {
+    backgroundColor: Theme.colors.surfaceLight,
+    borderRadius: Theme.radii.lg,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderCard,
+  },
+  userRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Theme.colors.surfaceLight,
-    borderRadius: Theme.radii.xl,
-    padding: 18,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: Theme.colors.borderLight,
+    marginBottom: 16,
   },
   avatarCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     backgroundColor: Theme.colors.obsidian,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: Theme.colors.teal,
   },
   avatarLetter: {
@@ -260,102 +404,103 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#FFFFFF',
   },
-  userInfo: {
-    flex: 1,
-  },
   userName: {
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '800',
     color: Theme.colors.textPrimary,
   },
   userEmail: {
     fontSize: 12,
-    color: Theme.colors.textMuted,
-    marginTop: 1,
+    color: Theme.colors.textSecondary,
+    marginTop: 2,
   },
   phoneRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 3,
+    gap: 4,
   },
   userPhone: {
-    fontSize: 11,
-    color: Theme.colors.textSecondary,
-    fontWeight: '500',
-    marginLeft: 4,
+    fontSize: 12,
+    fontWeight: '600',
+    color: Theme.colors.tealDark,
   },
-  verifiedBadge: {
+  verifiedPill: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Theme.colors.emeraldBg,
+    borderWidth: 1,
+    borderColor: Theme.colors.emeraldBorder,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: Theme.radii.full,
-    borderWidth: 1,
-    borderColor: Theme.colors.emeraldBorder,
+    gap: 4,
   },
-  verifiedBadgeText: {
-    fontSize: 9,
+  verifiedText: {
+    fontSize: 10,
     fontWeight: '800',
     color: Theme.colors.emerald,
-    marginLeft: 3,
   },
-  sectionTitle: {
+  sessionGrid: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: Theme.colors.borderLight,
+  },
+  sessionBox: {
+    flex: 1,
+    backgroundColor: Theme.colors.canvas,
+    borderRadius: Theme.radii.md,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderLight,
+  },
+  sessionKey: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: Theme.colors.textMuted,
+    letterSpacing: 0.7,
+  },
+  sessionVal: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Theme.colors.textPrimary,
+    marginTop: 2,
+  },
+  sectionHeader: {
     fontSize: 10,
     fontWeight: '800',
     color: Theme.colors.textMuted,
     letterSpacing: 0.8,
     marginBottom: 8,
-    marginTop: 6,
-    paddingHorizontal: 4,
-  },
-  card: {
-    backgroundColor: Theme.colors.surfaceLight,
-    borderRadius: Theme.radii.lg,
-    paddingHorizontal: 16,
-    paddingVertical: 4,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: Theme.colors.borderLight,
-  },
-  menuRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-  },
-  menuIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: Theme.radii.md,
-    backgroundColor: Theme.colors.canvas,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  menuTexts: {
-    flex: 1,
-  },
-  menuTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Theme.colors.textPrimary,
-  },
-  menuSub: {
-    fontSize: 11,
-    color: Theme.colors.textMuted,
-    marginTop: 1,
   },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 12,
+    paddingVertical: 10,
+  },
+  switchTexts: {
+    flex: 1,
+    marginRight: 12,
+  },
+  rowTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Theme.colors.textPrimary,
+  },
+  rowSub: {
+    fontSize: 11,
+    color: Theme.colors.textSecondary,
+    marginTop: 2,
   },
   divider: {
     height: 1,
-    backgroundColor: Theme.colors.canvas,
+    backgroundColor: Theme.colors.borderLight,
+    marginVertical: 4,
   },
-  logoutBtn: {
+  logoutCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -364,19 +509,127 @@ const styles = StyleSheet.create({
     borderColor: Theme.colors.crimsonBorder,
     borderRadius: Theme.radii.lg,
     paddingVertical: 14,
-    marginTop: 8,
-    marginBottom: 16,
+    gap: 8,
   },
   logoutText: {
     fontSize: 13,
     fontWeight: '700',
     color: Theme.colors.crimson,
   },
-  versionLabel: {
-    textAlign: 'center',
+  cardHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  badgesWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  prefChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Theme.colors.canvas,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderLight,
+    borderRadius: Theme.radii.full,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    gap: 5,
+  },
+  prefChipOn: {
+    backgroundColor: Theme.colors.emeraldBg,
+    borderColor: Theme.colors.emeraldBorder,
+  },
+  prefChipText: {
     fontSize: 11,
+    fontWeight: '600',
+    color: Theme.colors.textPrimary,
+  },
+  contactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 9,
+    borderTopWidth: 1,
+    borderTopColor: Theme.colors.borderLight,
+    gap: 10,
+  },
+  contactAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Theme.colors.tealLight,
+    borderWidth: 1,
+    borderColor: Theme.colors.tealBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  contactInitial: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Theme.colors.teal,
+  },
+  contactName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Theme.colors.textPrimary,
+  },
+  contactMeta: {
+    fontSize: 11,
+    color: Theme.colors.textSecondary,
+  },
+  primaryTag: {
+    backgroundColor: Theme.colors.tealLight,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: Theme.radii.full,
+  },
+  primaryTagText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: Theme.colors.tealDark,
+  },
+  diagBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Theme.colors.tealLight,
+    borderWidth: 1,
+    borderColor: Theme.colors.tealBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Theme.radii.sm,
+    gap: 5,
+  },
+  diagBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Theme.colors.tealDark,
+  },
+  diagBox: {
+    backgroundColor: Theme.colors.canvas,
+    borderRadius: Theme.radii.md,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderLight,
+    gap: 8,
+  },
+  diagRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  diagKey: {
+    fontSize: 11,
+    fontWeight: '600',
     color: Theme.colors.textMuted,
-    marginTop: 4,
+  },
+  diagVal: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Theme.colors.textPrimary,
+    textAlign: 'right',
+    flex: 1,
   },
 });
 

@@ -1,6 +1,7 @@
 /**
  * CustomButton Component
- * Modernized with sleek rounded styling, accessible focus states, and refined elevation.
+ * Modern high-precision button with calibrated variants,
+ * active micro-interaction feedback, and accessible focus states.
  */
 import React from 'react';
 import {
@@ -13,13 +14,12 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Colors from '../constants/colors';
-import { Typography, BorderRadius, Shadows } from '../constants/typography';
+import Theme from '../constants/theme';
 
 interface CustomButtonProps {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost' | 'teal';
+  variant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost' | 'teal' | 'obsidian';
   size?: 'small' | 'medium' | 'large';
   isLoading?: boolean;
   disabled?: boolean;
@@ -44,119 +44,125 @@ export const CustomButton: React.FC<CustomButtonProps> = ({
   const getVariantStyles = () => {
     switch (variant) {
       case 'primary':
-        return {
-          button: { backgroundColor: Colors.primary },
-          text: { color: Colors.white },
-          spinner: Colors.white,
-        };
       case 'teal':
         return {
-          button: { backgroundColor: Colors.accent },
-          text: { color: Colors.white },
-          spinner: Colors.white,
+          button: {
+            backgroundColor: Theme.colors.teal,
+            borderWidth: 1,
+            borderColor: Theme.colors.tealDark,
+          },
+          text: { color: '#FFFFFF' },
+          spinner: '#FFFFFF',
+        };
+      case 'obsidian':
+        return {
+          button: {
+            backgroundColor: Theme.colors.obsidian,
+            borderWidth: 1,
+            borderColor: Theme.colors.obsidianBorder,
+          },
+          text: { color: '#FFFFFF' },
+          spinner: '#FFFFFF',
         };
       case 'secondary':
         return {
-          button: { backgroundColor: Colors.gray100, borderWidth: 1, borderColor: Colors.gray200 },
-          text: { color: Colors.gray800 },
-          spinner: Colors.gray800,
+          button: {
+            backgroundColor: Theme.colors.canvasSubtle,
+            borderWidth: 1,
+            borderColor: Theme.colors.borderCard,
+          },
+          text: { color: Theme.colors.textPrimary },
+          spinner: Theme.colors.textPrimary,
         };
       case 'outline':
         return {
-          button: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: Colors.gray300 },
-          text: { color: Colors.gray800 },
-          spinner: Colors.gray800,
+          button: {
+            backgroundColor: 'transparent',
+            borderWidth: 1.5,
+            borderColor: Theme.colors.borderCard,
+          },
+          text: { color: Theme.colors.textPrimary },
+          spinner: Theme.colors.textPrimary,
         };
       case 'danger':
         return {
-          button: { backgroundColor: Colors.safetyRed },
-          text: { color: Colors.white },
-          spinner: Colors.white,
+          button: {
+            backgroundColor: Theme.colors.crimson,
+            borderWidth: 1,
+            borderColor: 'rgba(255, 255, 255, 0.2)',
+          },
+          text: { color: '#FFFFFF' },
+          spinner: '#FFFFFF',
         };
       case 'ghost':
         return {
           button: { backgroundColor: 'transparent' },
-          text: { color: Colors.gray700 },
-          spinner: Colors.gray700,
+          text: { color: Theme.colors.textSecondary },
+          spinner: Theme.colors.textSecondary,
         };
     }
   };
-
-  const currentVariant = getVariantStyles();
 
   const getSizeStyles = () => {
     switch (size) {
       case 'small':
         return {
-          paddingVertical: 7,
-          paddingHorizontal: 12,
-          fontSize: 12,
+          button: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: Theme.radii.sm },
+          text: { fontSize: 12, fontWeight: '600' as const },
           iconSize: 15,
         };
       case 'large':
         return {
-          paddingVertical: 14,
-          paddingHorizontal: 20,
-          fontSize: 15,
-          iconSize: 19,
+          button: { paddingVertical: 14, paddingHorizontal: 22, borderRadius: Theme.radii.md },
+          text: { fontSize: 15, fontWeight: '700' as const, letterSpacing: -0.2 },
+          iconSize: 20,
         };
       case 'medium':
       default:
         return {
-          paddingVertical: 10,
-          paddingHorizontal: 16,
-          fontSize: 14,
+          button: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: Theme.radii.md },
+          text: { fontSize: 13, fontWeight: '600' as const },
           iconSize: 17,
         };
     }
   };
 
-  const currentSize = getSizeStyles();
+  const variantStyle = getVariantStyles();
+  const sizeStyle = getSizeStyles();
 
   return (
     <TouchableOpacity
-      activeOpacity={0.85}
+      activeOpacity={0.82}
       onPress={onPress}
       disabled={disabled || isLoading}
       style={[
         styles.baseButton,
-        currentVariant.button,
-        {
-          paddingVertical: currentSize.paddingVertical,
-          paddingHorizontal: currentSize.paddingHorizontal,
-        },
-        variant === 'primary' && Shadows.subtle,
+        variantStyle.button,
+        sizeStyle.button,
         disabled && styles.disabledButton,
         style,
       ]}
     >
       {isLoading ? (
-        <ActivityIndicator size="small" color={currentVariant.spinner} />
+        <ActivityIndicator size="small" color={variantStyle.spinner} />
       ) : (
         <View style={styles.contentRow}>
           {iconName && iconPosition === 'left' && (
             <Ionicons
               name={iconName}
-              size={currentSize.iconSize}
-              color={currentVariant.text.color}
+              size={sizeStyle.iconSize}
+              color={variantStyle.text.color}
               style={{ marginRight: 6 }}
             />
           )}
-          <Text
-            style={[
-              Typography.button,
-              currentVariant.text,
-              { fontSize: currentSize.fontSize },
-              textStyle,
-            ]}
-          >
+          <Text style={[styles.baseText, variantStyle.text, sizeStyle.text, textStyle]}>
             {title}
           </Text>
           {iconName && iconPosition === 'right' && (
             <Ionicons
               name={iconName}
-              size={currentSize.iconSize}
-              color={currentVariant.text.color}
+              size={sizeStyle.iconSize}
+              color={variantStyle.text.color}
               style={{ marginLeft: 6 }}
             />
           )}
@@ -168,10 +174,12 @@ export const CustomButton: React.FC<CustomButtonProps> = ({
 
 const styles = StyleSheet.create({
   baseButton: {
-    borderRadius: BorderRadius.md,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
+  },
+  baseText: {
+    textAlign: 'center',
   },
   contentRow: {
     flexDirection: 'row',

@@ -1,13 +1,9 @@
 /**
- * HeatmapScreen (Urban Threat Heatmap & Corridor Telemetry)
- * Transformed into an executive telemetry dashboard:
- * - Ambient atmospheric backdrop & centered responsive layout
- * - Luminescent time-of-day temporal risk strip
- * - High-contrast embedded spatial risk corridor preview
- * - Corridor breakdown deck with lighting & pedestrian density progress tracks
- * - Evaluated pedestrian corridor cards with live status badges
+ * HeatmapScreen (Threat Heatmap & Coimbatore Corridor Intelligence)
+ * Integrates Abhaya Grid temporal/historical filtering & density heatmap
+ * inside SafeRoute's Coimbatore GIS workspace with strict data provenance separation.
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -15,142 +11,313 @@ import {
   SafeAreaView,
   ScrollView,
   TouchableOpacity,
+  Switch,
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Theme from '../constants/theme';
+import Config from '../constants/config';
 import AtmosphericBackground from '../components/AtmosphericBackground';
-import Header from '../components/Header';
+import WorkspaceHeader from '../components/WorkspaceHeader';
+import LocationStatusBanner from '../components/LocationStatusBanner';
 import SafetyBadge from '../components/SafetyBadge';
 import SafetyHeatmapLegend from '../maps/SafetyHeatmap';
-import MapViewComponent from '../maps/MapViewComponent';
-import SafetyService from '../services/safetyService';
-import IncidentService from '../services/incidentService';
+import MapViewComponent, { MapFocusRequest } from '../maps/MapViewComponent';
+import SafetyService, {
+  COIMBATORE_ZONES,
+  OFFICIAL_STATE_CONTEXT,
+} from '../services/safetyService';
+import IncidentService, { ALL_INCIDENT_CATEGORIES, CATEGORY_LABELS } from '../services/incidentService';
+import FacilityService, { SafetyFacility } from '../services/facilityService';
 import { useLocation } from '../context/LocationContext';
-import { HeatmapSegment, TimeOfDayFilter, IncidentReport } from '../types/incident';
+import { formatCoordinates } from '../services/locationBridge';
+import {
+  HeatmapSegment,
+  TimeOfDayFilter,
+  HistoricalTimeWindow,
+  IncidentReport,
+  IncidentCategory,
+} from '../types/incident';
 
-export const HeatmapScreen = () => {
+const HISTORICAL_WINDOWS: { value: HistoricalTimeWindow; label: string }[] = [
+  { value: '1w', label: 'Past Week' },
+  { value: '1m', label: 'Past Month' },
+  { value: '6m', label: '6 Months' },
+  { value: '1y', label: '1 Year' },
+  { value: '3y', label: '3 Years' },
+  { value: 'all', label: 'All Time' },
+];
+
+export const HeatmapScreen = ({ route, navigation }: any) => {
   const { width } = useWindowDimensions();
-  const isDesktop = width >= 1024;
+  const isWideDesktop = width >= 1100;
+  const isDesktop = width >= 768;
 
-  const { currentLocation } = useLocation();
+  const isStackRoute = route?.name === 'SafetyHeatmap';
+  const {
+    currentLocation,
+    currentAddress,
+    isConfirmed,
+    isLoadingLocation,
+    status,
+    errorMsg,
+    retryLocation,
+  } = useLocation();
+
   const [timeFilter, setTimeFilter] = useState<TimeOfDayFilter>('night');
-  const [segments, setSegments] = useState<HeatmapSegment[]>([]);
-  const [selectedSegment, setSelectedSegment] = useState<HeatmapSegment | null>(null);
-  const [incidents, setIncidents] = useState<IncidentReport[]>([]);
+  const [historicalWindow, setHistoricalWindow] = useState<HistoricalTimeWindow>('1y');
+  const [categoryFilter, setCategoryFilter] = useState<IncidentCategory | 'all'>('all');
+  const [showSyntheticDemo, setShowSyntheticDemo] = useState<boolean>(true);
 
-  const centerLat = currentLocation?.latitude || 37.7749;
-  const centerLng = currentLocation?.longitude || -122.4194;
+  const [segments, setSegments] = useState<HeatmapSegment[]>([]);
+  const [segmentsIsDemo, setSegmentsIsDemo] = useState<boolean>(true);
+  const [selectedSegment, setSelectedSegment] = useState<HeatmapSegment | null>(null);
+  const [realIncidents, setRealIncidents] = useState<IncidentReport[]>([]);
+  const [facilities, setFacilities] = useState<SafetyFacility[]>([]);
+  const [focusRequest, setFocusRequest] = useState<MapFocusRequest | null>(null);
+
+  const confirmedLocation = isConfirmed ? currentLocation : null;
+  const centerLat = confirmedLocation?.latitude || Config.DEFAULT_REGION.latitude;
+  const centerLng = confirmedLocation?.longitude || Config.DEFAULT_REGION.longitude;
 
   useEffect(() => {
+    let active = true;
+    const loadHeatmapData = async () => {
+      try {
+        const [segRes, incRes, facRes] = await Promise.all([
+          SafetyService.getHeatmapSegmentsWithMeta(centerLat, centerLng, timeFilter),
+          IncidentService.getNearbyIncidentsWithMeta(centerLat, centerLng, 15000),
+          FacilityService.getNearbyFacilities({ latitude: centerLat, longitude: centerLng }, 3500),
+        ]);
+        if (!active) return;
+
+        setSegments(segRes.segments);
+        setSegmentsIsDemo(segRes.isDemoData);
+        setRealIncidents(incRes.incidents);
+        setFacilities(facRes.facilities);
+
+        if (segRes.segments.length > 0) {
+          setSelectedSegment(segRes.segments[0]);
+        }
+      } catch (err) {
+        console.warn('Failed to fetch heatmap data:', err);
+      }
+    };
+
     loadHeatmapData();
+    return () => {
+      active = false;
+    };
   }, [timeFilter, centerLat, centerLng]);
 
-  const loadHeatmapData = async () => {
-    try {
-      const [segs, incs] = await Promise.all([
-        SafetyService.getHeatmapSegments(centerLat, centerLng, timeFilter),
-        IncidentService.getNearbyIncidents(centerLat, centerLng),
-      ]);
-      setSegments(segs);
-      setIncidents(incs);
-      if (segs.length > 0) {
-        setSelectedSegment(segs[0]);
-      }
-    } catch (err) {
-      console.warn('Failed to fetch heatmap data:', err);
-    }
-  };
+  const syntheticDemoList = useMemo(() => IncidentService.getSyntheticDemoIncidents(), []);
+  const activeIncidentsSource = useMemo(
+    () => (showSyntheticDemo ? [...realIncidents, ...syntheticDemoList] : [...realIncidents]),
+    [realIncidents, syntheticDemoList, showSyntheticDemo]
+  );
+
+  const filteredIncidents = useMemo(() => {
+    const hourRange =
+      timeFilter === 'night'
+        ? { filterByHour: true, startHour: 20, endHour: 4 }
+        : timeFilter === 'evening'
+        ? { filterByHour: true, startHour: 17, endHour: 21 }
+        : timeFilter === 'morning'
+        ? { filterByHour: true, startHour: 6, endHour: 11 }
+        : timeFilter === 'afternoon'
+        ? { filterByHour: true, startHour: 12, endHour: 16 }
+        : { filterByHour: false };
+
+    return IncidentService.filterIncidents(activeIncidentsSource, {
+      categories: categoryFilter === 'all' ? ALL_INCIDENT_CATEGORIES : [categoryFilter],
+      timeWindow: historicalWindow,
+      ...hourRange,
+    });
+  }, [activeIncidentsSource, categoryFilter, historicalWindow, timeFilter]);
 
   const timeOptions: { key: TimeOfDayFilter; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
     { key: 'all', label: 'All Hours', icon: 'time-outline' },
-    { key: 'morning', label: 'Morning Peak', icon: 'sunny-outline' },
+    { key: 'morning', label: 'Morning', icon: 'sunny-outline' },
     { key: 'afternoon', label: 'Afternoon', icon: 'partly-sunny-outline' },
-    { key: 'evening', label: 'Evening Commute', icon: 'cloudy-night-outline' },
-    { key: 'night', label: 'Night (High Risk)', icon: 'moon-outline' },
+    { key: 'evening', label: 'Evening', icon: 'cloudy-night-outline' },
+    { key: 'night', label: 'Night (20:00–04:00)', icon: 'moon-outline' },
   ];
+
+  const handleSelectCorridor = (seg: HeatmapSegment) => {
+    setSelectedSegment(seg);
+    if (seg.coordinates && seg.coordinates.length > 0) {
+      const mid = seg.coordinates[Math.floor(seg.coordinates.length / 2)];
+      setFocusRequest({ latitude: mid.latitude, longitude: mid.longitude, zoom: 14.8, seq: Date.now() });
+    }
+  };
 
   return (
     <AtmosphericBackground variant="canvas">
       <SafeAreaView style={styles.safeArea}>
-        <Header
-          title="Threat Radar & Heatmap"
-          subtitle="Dynamic temporal risk variances across metropolitan corridors"
-        />
+        <WorkspaceHeader
+          title="Threat Heatmap — Coimbatore Intelligence"
+          subtitle={currentAddress || 'Coimbatore City • Temporal risk density & historical hazard filters'}
+          showBack={isStackRoute}
+          onBackPress={() => {
+            if (navigation?.canGoBack()) navigation.goBack();
+            else navigation?.navigate('Main', { screen: 'HomeTab' });
+          }}
+          gnssStatus={
+            confirmedLocation
+              ? formatCoordinates(confirmedLocation.latitude, confirmedLocation.longitude)
+              : status === 'loading'
+              ? 'Detecting GPS...'
+              : 'No GPS Fix'
+          }
+          isGnssLocked={Boolean(confirmedLocation)}
+          statusBadge={{
+            label: showSyntheticDemo || segmentsIsDemo ? 'DEMO VISUALIZATION ACTIVE' : 'LIVE TELEMETRY',
+            tone: showSyntheticDemo || segmentsIsDemo ? 'demo' : 'live',
+          }}
+          actions={[
+            {
+              label: 'Dispatch Report',
+              icon: 'warning-outline',
+              onPress: () => navigation?.navigate('ReportsTab'),
+            },
+            {
+              label: 'Open Navigator',
+              icon: 'navigate-outline',
+              variant: 'teal',
+              onPress: () => navigation?.navigate('MapTab'),
+            },
+          ]}
+        >
+          {/* Unified Filter Strips: Time-of-Day + Historical Window + Category */}
+          <View style={styles.filtersContainer}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+              {timeOptions.map((opt) => {
+                const isActive = timeFilter === opt.key;
+                return (
+                  <TouchableOpacity
+                    key={opt.key}
+                    onPress={() => setTimeFilter(opt.key)}
+                    style={[styles.filterPill, isActive && styles.activeFilterPill]}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons
+                      name={opt.icon}
+                      size={13}
+                      color={isActive ? '#FFFFFF' : Theme.colors.textSecondary}
+                      style={{ marginRight: 5 }}
+                    />
+                    <Text style={[styles.filterText, isActive && styles.activeFilterText]}>
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
 
-        {/* Temporal Risk Pill Strip */}
-        <View style={styles.filterSection}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={[styles.filterRow, isDesktop && styles.desktopFilterRow]}
-          >
-            {timeOptions.map((opt) => {
-              const isActive = timeFilter === opt.key;
-              return (
-                <TouchableOpacity
-                  key={opt.key}
-                  onPress={() => setTimeFilter(opt.key)}
-                  style={[styles.filterPill, isActive && styles.activeFilterPill]}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons
-                    name={opt.icon}
-                    size={14}
-                    color={isActive ? '#FFFFFF' : Theme.colors.textMuted}
-                    style={{ marginRight: 6 }}
-                  />
-                  <Text style={[styles.filterPillText, isActive && styles.activeFilterPillText]}>
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
+              <View style={styles.filterDivider} />
+
+              {HISTORICAL_WINDOWS.map((hw) => {
+                const active = historicalWindow === hw.value;
+                return (
+                  <TouchableOpacity
+                    key={hw.value}
+                    onPress={() => setHistoricalWindow(hw.value)}
+                    style={[styles.catChip, active && styles.activeCatChip]}
+                  >
+                    <Text style={[styles.catChipText, active && styles.activeCatChipText]}>
+                      {hw.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+
+              <View style={styles.filterDivider} />
+
+              <TouchableOpacity
+                onPress={() => setCategoryFilter('all')}
+                style={[styles.catChip, categoryFilter === 'all' && styles.activeCatChip]}
+              >
+                <Text style={[styles.catChipText, categoryFilter === 'all' && styles.activeCatChipText]}>
+                  All Categories
+                </Text>
+              </TouchableOpacity>
+
+              {ALL_INCIDENT_CATEGORIES.map((cat) => {
+                const active = categoryFilter === cat;
+                return (
+                  <TouchableOpacity
+                    key={cat}
+                    onPress={() => setCategoryFilter(cat)}
+                    style={[styles.catChip, active && styles.activeCatChip]}
+                  >
+                    <Text style={[styles.catChipText, active && styles.activeCatChipText]}>
+                      {CATEGORY_LABELS[cat]}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </WorkspaceHeader>
 
         <ScrollView contentContainerStyle={[styles.scrollContent, isDesktop && styles.desktopScrollContent]}>
-          <View style={[styles.deckGrid, isDesktop && styles.desktopDeckGrid]}>
-
-            {/* Left Column: Spatial Heatmap Canvas */}
-            <View style={[styles.leftColumn, isDesktop && styles.desktopLeftCol]}>
-              <View style={[styles.mapCard, Theme.shadows.card]}>
-                <View style={styles.mapHeaderRow}>
-                  <View style={styles.radarLiveBadge}>
-                    <View style={styles.livePulse} />
-                    <Text style={styles.radarLiveText}>LIVE SPATIAL HEATMAP</Text>
+          {status !== 'confirmed' && (
+            <View style={{ marginBottom: 12 }}>
+              <LocationStatusBanner compact />
+            </View>
+          )}
+          <View style={[styles.workspaceGrid, isWideDesktop && styles.wideWorkspaceGrid]}>
+            {/* LEFT COLUMN: WebGL MapLibre Density Heatmap + Legend */}
+            <View style={[styles.leftCol, isWideDesktop && styles.wideLeftCol]}>
+              <View style={[styles.mapPanel, Theme.shadows.card]}>
+                <View style={styles.mapTopRow}>
+                  <View style={styles.coveragePill}>
+                    <View style={styles.pulseDot} />
+                    <Text style={styles.coverageText}>
+                      {filteredIncidents.length} FILTERED POINTS • {segments.length} COIMBATORE CORRIDORS
+                    </Text>
                   </View>
-                  <Text style={styles.corridorCountText}>{segments.length} Evaluated Zones</Text>
+
+                  <View style={styles.synthToggleRow}>
+                    <Text style={styles.sourceHint}>Synthetic Demo Layer</Text>
+                    <Switch
+                      value={showSyntheticDemo}
+                      onValueChange={setShowSyntheticDemo}
+                      trackColor={{ false: Theme.colors.borderCard, true: Theme.colors.amber }}
+                      thumbColor="#FFFFFF"
+                    />
+                  </View>
                 </View>
 
                 <MapViewComponent
-                  initialRegion={{
-                    latitude: centerLat,
-                    longitude: centerLng,
-                  }}
-                  origin={currentLocation}
-                  incidents={incidents}
+                  initialRegion={{ latitude: centerLat, longitude: centerLng }}
+                  origin={confirmedLocation}
+                  incidents={filteredIncidents}
                   heatmapSegments={segments}
+                  zones={COIMBATORE_ZONES}
+                  facilities={facilities}
                   selectedSegmentId={selectedSegment?.id}
-                  onSelectSegment={(seg) => setSelectedSegment(seg)}
-                  style={styles.mapCanvas}
-                  showZoomControls={true}
+                  focusCoordinate={focusRequest}
+                  onSelectSegment={handleSelectCorridor}
+                  style={isWideDesktop ? styles.largeMapDesktop : styles.largeMapMobile}
+                  showZoomControls
+                  showRecenterControl
+                  isLoading={isLoadingLocation}
+                  errorMsg={errorMsg}
+                  onRetryLocation={retryLocation}
                 />
               </View>
 
-              <View style={styles.legendContainer}>
-                <SafetyHeatmapLegend showDisclaimer />
-              </View>
+              <SafetyHeatmapLegend showDisclaimer showFacilityMarkers />
             </View>
 
-            {/* Right Column: Corridor Telemetry & Evaluations */}
-            <View style={[styles.rightColumn, isDesktop && styles.desktopRightCol]}>
+            {/* RIGHT COLUMN: Corridor Analytics + Filtered Incidents + Provenance Notice */}
+            <View style={[styles.rightCol, isWideDesktop && styles.wideRightCol]}>
               {selectedSegment && (
-                <View style={[styles.detailCard, Theme.shadows.card]}>
-                  <View style={styles.detailHeader}>
+                <View style={[styles.panelCard, Theme.shadows.card]}>
+                  <View style={styles.panelCardHeader}>
                     <View style={{ flex: 1, marginRight: 10 }}>
-                      <Text style={styles.detailZoneTag}>SELECTED CORRIDOR</Text>
-                      <Text style={styles.detailTitle}>{selectedSegment.title}</Text>
+                      <Text style={styles.microTag}>SYNTHETIC CORRIDOR PREVIEW</Text>
+                      <Text style={styles.corridorTitle}>{selectedSegment.title}</Text>
                     </View>
                     <SafetyBadge
                       score={selectedSegment.safetyScore}
@@ -159,15 +326,13 @@ export const HeatmapScreen = () => {
                     />
                   </View>
 
-                  <Text style={styles.detailDescription}>{selectedSegment.description}</Text>
+                  <Text style={styles.corridorDesc}>{selectedSegment.description}</Text>
 
-                  {/* Telemetry Indicator Bars */}
-                  <View style={styles.metricGrid}>
-                    <View style={styles.metricItem}>
-                      <View style={styles.metricHeaderRow}>
-                        <Ionicons name="sunny" size={14} color={Theme.colors.amber} />
-                        <Text style={styles.metricLabel}>Illumination</Text>
-                        <Text style={styles.metricVal}>
+                  <View style={styles.barsStack}>
+                    <View style={styles.barItem}>
+                      <View style={styles.barHeader}>
+                        <Text style={styles.barLabel}>Estimated Illumination Indicator</Text>
+                        <Text style={styles.barVal}>
                           {Math.round(selectedSegment.lightingRating * 100)}%
                         </Text>
                       </View>
@@ -184,11 +349,10 @@ export const HeatmapScreen = () => {
                       </View>
                     </View>
 
-                    <View style={styles.metricItem}>
-                      <View style={styles.metricHeaderRow}>
-                        <Ionicons name="people" size={14} color={Theme.colors.teal} />
-                        <Text style={styles.metricLabel}>Activity</Text>
-                        <Text style={styles.metricVal}>
+                    <View style={styles.barItem}>
+                      <View style={styles.barHeader}>
+                        <Text style={styles.barLabel}>Estimated Pedestrian Activity</Text>
+                        <Text style={styles.barVal}>
                           {Math.round(selectedSegment.crowdDensity * 100)}%
                         </Text>
                       </View>
@@ -208,47 +372,105 @@ export const HeatmapScreen = () => {
                 </View>
               )}
 
-              {/* City Corridors List */}
-              <View style={styles.corridorsHeaderRow}>
-                <Text style={styles.corridorsHeaderTitle}>Monitored Pedestrian Corridors</Text>
-                <Text style={styles.corridorsSubtitle}>Tap to inspect safety factors</Text>
+              {/* Coimbatore Monitored Corridors */}
+              <View style={[styles.panelCard, Theme.shadows.soft]}>
+                <View style={styles.panelCardHeader}>
+                  <Text style={styles.sectionTitle}>Coimbatore Corridors ({segments.length})</Text>
+                  <Text style={styles.hintLabel}>Tap to focus map</Text>
+                </View>
+
+                {segments.map((seg) => {
+                  const isActive = selectedSegment?.id === seg.id;
+                  return (
+                    <TouchableOpacity
+                      key={seg.id}
+                      onPress={() => handleSelectCorridor(seg)}
+                      style={[styles.segmentRow, isActive && styles.activeSegmentRow]}
+                      activeOpacity={0.8}
+                    >
+                      <View
+                        style={[
+                          styles.segDot,
+                          {
+                            backgroundColor:
+                              seg.riskLevel === 'LOW_RISK'
+                                ? Theme.colors.emerald
+                                : seg.riskLevel === 'MODERATE_RISK'
+                                ? Theme.colors.amber
+                                : Theme.colors.crimson,
+                          },
+                        ]}
+                      />
+                      <View style={{ flex: 1, marginHorizontal: 10 }}>
+                        <Text style={styles.segTitle} numberOfLines={1}>{seg.title}</Text>
+                        <Text style={styles.segSub} numberOfLines={1}>{seg.description}</Text>
+                      </View>
+                      <SafetyBadge score={seg.safetyScore} riskLevel={seg.riskLevel} size="small" />
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
 
-              {segments.map((seg) => (
-                <TouchableOpacity
-                  key={seg.id}
-                  onPress={() => setSelectedSegment(seg)}
-                  style={[
-                    styles.segmentCard,
-                    Theme.shadows.soft,
-                    selectedSegment?.id === seg.id && styles.activeSegmentCard,
-                  ]}
-                  activeOpacity={0.8}
-                >
-                  <View
-                    style={[
-                      styles.segmentDot,
-                      {
-                        backgroundColor:
-                          seg.riskLevel === 'LOW_RISK'
-                            ? Theme.colors.emerald
-                            : seg.riskLevel === 'MODERATE_RISK'
-                            ? Theme.colors.amber
-                            : Theme.colors.crimson,
-                      },
-                    ]}
-                  />
-                  <View style={{ flex: 1, marginHorizontal: 12 }}>
-                    <Text style={styles.segmentName}>{seg.title}</Text>
-                    <Text style={styles.segmentDesc} numberOfLines={1}>
-                      {seg.description}
-                    </Text>
-                  </View>
-                  <SafetyBadge score={seg.safetyScore} riskLevel={seg.riskLevel} size="small" />
-                </TouchableOpacity>
-              ))}
-            </View>
+              {/* Filtered Incident Records with Provenance */}
+              <View style={[styles.panelCard, Theme.shadows.soft]}>
+                <View style={styles.panelCardHeader}>
+                  <Text style={styles.sectionTitle}>
+                    Filtered Points ({filteredIncidents.length})
+                  </Text>
+                  <Text style={styles.hintLabel}>
+                    {showSyntheticDemo ? 'Session + Synthetic Demo' : 'Real / Session Only'}
+                  </Text>
+                </View>
 
+                {filteredIncidents.length === 0 ? (
+                  <Text style={styles.emptyNotice}>
+                    No records match this time/category filter. Unmapped streets represent missing coverage, not guaranteed safety.
+                  </Text>
+                ) : (
+                  filteredIncidents.map((inc) => (
+                    <TouchableOpacity
+                      key={inc.id}
+                      style={styles.incItem}
+                      onPress={() =>
+                        setFocusRequest({
+                          latitude: inc.latitude,
+                          longitude: inc.longitude,
+                          zoom: 16,
+                          seq: Date.now(),
+                        })
+                      }
+                      activeOpacity={0.78}
+                    >
+                      <View
+                        style={[
+                          styles.incSeverityDot,
+                          {
+                            backgroundColor:
+                              inc.severity === 'high'
+                                ? Theme.colors.crimson
+                                : inc.severity === 'medium'
+                                ? Theme.colors.amber
+                                : Theme.colors.cyan,
+                          },
+                        ]}
+                      />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.incItemTitle}>
+                          {inc.categoryLabel || inc.category}{' '}
+                          {inc.provenance === 'synthetic_demo' ? '• Synthetic Demo' : ''}
+                        </Text>
+                        <Text style={styles.incItemDesc} numberOfLines={2}>{inc.description}</Text>
+                      </View>
+                      <Ionicons name="locate-outline" size={16} color={Theme.colors.teal} />
+                    </TouchableOpacity>
+                  ))
+                )}
+
+                <View style={styles.stateNoteBox}>
+                  <Text style={styles.stateNoteText}>{OFFICIAL_STATE_CONTEXT.note}</Text>
+                </View>
+              </View>
+            </View>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -257,226 +479,131 @@ export const HeatmapScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
-  filterSection: {
-    backgroundColor: Theme.colors.surfaceLight,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: Theme.colors.borderLight,
-  },
-  filterRow: {
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  desktopFilterRow: {
-    paddingHorizontal: 36,
-  },
+  safeArea: { flex: 1 },
+  filtersContainer: { width: '100%' },
+  filterRow: { alignItems: 'center', gap: 8 },
   filterPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     borderRadius: Theme.radii.full,
     backgroundColor: Theme.colors.canvas,
     borderWidth: 1,
-    borderColor: Theme.colors.borderLight,
+    borderColor: Theme.colors.borderCard,
   },
-  activeFilterPill: {
-    backgroundColor: Theme.colors.obsidian,
-    borderColor: Theme.colors.obsidian,
+  activeFilterPill: { backgroundColor: Theme.colors.obsidian, borderColor: Theme.colors.obsidian },
+  filterText: { fontSize: 11, fontWeight: '700', color: Theme.colors.textSecondary },
+  activeFilterText: { color: '#FFFFFF' },
+  filterDivider: { width: 1, height: 20, backgroundColor: Theme.colors.borderCard, marginHorizontal: 4 },
+  catChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Theme.radii.full,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Theme.colors.borderCard,
   },
-  filterPillText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Theme.colors.textSecondary,
-  },
-  activeFilterPillText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 60,
-  },
-  desktopScrollContent: {
-    paddingHorizontal: 36,
-    paddingTop: 24,
-  },
-  deckGrid: {
+  activeCatChip: { backgroundColor: Theme.colors.tealLight, borderColor: Theme.colors.teal },
+  catChipText: { fontSize: 11, fontWeight: '600', color: Theme.colors.textSecondary },
+  activeCatChipText: { color: Theme.colors.tealDark, fontWeight: '700' },
+  scrollContent: { padding: 16, paddingBottom: 80 },
+  desktopScrollContent: { padding: 24, paddingBottom: 48 },
+  workspaceGrid: {
+    width: '100%',
+    maxWidth: 1440,
+    alignSelf: 'center',
     flexDirection: 'column',
     gap: 20,
   },
-  desktopDeckGrid: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  leftColumn: {
-    width: '100%',
-  },
-  desktopLeftCol: {
-    flex: 1.1,
-  },
-  rightColumn: {
-    width: '100%',
-  },
-  desktopRightCol: {
-    flex: 0.9,
-  },
-  mapCard: {
+  wideWorkspaceGrid: { flexDirection: 'row', alignItems: 'flex-start' },
+  leftCol: { width: '100%', gap: 14 },
+  wideLeftCol: { flex: 1.25 },
+  rightCol: { width: '100%', gap: 14 },
+  wideRightCol: { flex: 0.85 },
+  mapPanel: {
     backgroundColor: Theme.colors.surfaceLight,
-    borderRadius: Theme.radii.xl,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: Theme.colors.borderLight,
-    marginBottom: 16,
-  },
-  mapHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  radarLiveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  livePulse: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Theme.colors.teal,
-    marginRight: 6,
-  },
-  radarLiveText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: Theme.colors.teal,
-    letterSpacing: 0.8,
-  },
-  corridorCountText: {
-    fontSize: 11,
-    color: Theme.colors.textMuted,
-    fontWeight: '500',
-  },
-  mapCanvas: {
-    height: 280,
     borderRadius: Theme.radii.lg,
-    overflow: 'hidden',
-  },
-  legendContainer: {
-    marginBottom: 16,
-  },
-  detailCard: {
-    backgroundColor: Theme.colors.surfaceLight,
-    borderRadius: Theme.radii.xl,
-    padding: 20,
+    padding: 14,
     borderWidth: 1,
-    borderColor: Theme.colors.borderLight,
-    marginBottom: 20,
+    borderColor: Theme.colors.borderCard,
   },
-  detailHeader: {
+  mapTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 10,
-  },
-  detailZoneTag: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: Theme.colors.textMuted,
-    letterSpacing: 0.6,
-  },
-  detailTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: Theme.colors.textPrimary,
-    marginTop: 2,
-  },
-  detailDescription: {
-    fontSize: 13,
-    color: Theme.colors.textSecondary,
-    lineHeight: 18,
-    marginBottom: 16,
-  },
-  metricGrid: {
-    gap: 12,
-  },
-  metricItem: {
-    width: '100%',
-  },
-  metricHeaderRow: {
-    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 4,
-  },
-  metricLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Theme.colors.textSecondary,
-    marginLeft: 6,
-    flex: 1,
-  },
-  metricVal: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Theme.colors.textPrimary,
-  },
-  track: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Theme.colors.canvas,
-    overflow: 'hidden',
-  },
-  fill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  corridorsHeaderRow: {
     marginBottom: 10,
-    paddingHorizontal: 2,
+    flexWrap: 'wrap',
+    gap: 8,
   },
-  corridorsHeaderTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Theme.colors.textPrimary,
-  },
-  corridorsSubtitle: {
-    fontSize: 11,
-    color: Theme.colors.textMuted,
-    marginTop: 1,
-  },
-  segmentCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  coveragePill: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pulseDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Theme.colors.teal },
+  coverageText: { fontSize: 10, fontWeight: '800', color: Theme.colors.tealDark, letterSpacing: 0.6 },
+  synthToggleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sourceHint: { fontSize: 11, fontWeight: '700', color: Theme.colors.amber },
+  largeMapDesktop: { height: 500, borderRadius: Theme.radii.md },
+  largeMapMobile: { height: 320, borderRadius: Theme.radii.md },
+  panelCard: {
     backgroundColor: Theme.colors.surfaceLight,
+    borderRadius: Theme.radii.lg,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderCard,
+  },
+  panelCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  microTag: { fontSize: 10, fontWeight: '800', color: Theme.colors.amber, letterSpacing: 0.7 },
+  corridorTitle: { fontSize: 17, fontWeight: '800', color: Theme.colors.textPrimary, marginTop: 2 },
+  corridorDesc: { fontSize: 12, color: Theme.colors.textSecondary, lineHeight: 18, marginBottom: 14 },
+  barsStack: { gap: 10 },
+  barItem: { gap: 4 },
+  barHeader: { flexDirection: 'row', justifyContent: 'space-between' },
+  barLabel: { fontSize: 11, fontWeight: '600', color: Theme.colors.textSecondary },
+  barVal: { fontSize: 12, fontWeight: '700', color: Theme.colors.textPrimary },
+  track: { height: 6, borderRadius: 3, backgroundColor: Theme.colors.canvas, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 3 },
+  sectionTitle: { fontSize: 14, fontWeight: '800', color: Theme.colors.textPrimary },
+  hintLabel: { fontSize: 11, fontWeight: '600', color: Theme.colors.teal },
+  segmentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
     borderRadius: Theme.radii.md,
-    padding: 14,
-    marginBottom: 8,
+    backgroundColor: Theme.colors.canvas,
     borderWidth: 1,
     borderColor: Theme.colors.borderLight,
+    marginBottom: 8,
   },
-  activeSegmentCard: {
-    borderColor: Theme.colors.teal,
-    backgroundColor: '#FAFDFD',
+  activeSegmentRow: { backgroundColor: Theme.colors.tealLight, borderColor: Theme.colors.teal },
+  segDot: { width: 9, height: 9, borderRadius: 5 },
+  segTitle: { fontSize: 12, fontWeight: '700', color: Theme.colors.textPrimary },
+  segSub: { fontSize: 11, color: Theme.colors.textMuted, marginTop: 1 },
+  emptyNotice: { fontSize: 12, color: Theme.colors.textSecondary, lineHeight: 17 },
+  incItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+    borderRadius: Theme.radii.sm,
+    backgroundColor: Theme.colors.canvas,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderLight,
+    marginBottom: 8,
+    gap: 10,
   },
-  segmentDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+  incSeverityDot: { width: 8, height: 8, borderRadius: 4 },
+  incItemTitle: { fontSize: 12, fontWeight: '700', color: Theme.colors.textPrimary },
+  incItemDesc: { fontSize: 11, color: Theme.colors.textSecondary, marginTop: 1 },
+  stateNoteBox: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: Theme.colors.borderLight,
   },
-  segmentName: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Theme.colors.textPrimary,
-  },
-  segmentDesc: {
-    fontSize: 11,
-    color: Theme.colors.textMuted,
-    marginTop: 2,
-  },
+  stateNoteText: { fontSize: 10, color: Theme.colors.textMuted, lineHeight: 14 },
 });
 
 export default HeatmapScreen;

@@ -20,8 +20,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Theme from '../constants/theme';
+import Config from '../constants/config';
 import AtmosphericBackground from '../components/AtmosphericBackground';
 import { useLocation } from '../context/LocationContext';
+import { formatCoordinates } from '../services/locationBridge';
 import { LocationPoint } from '../types/route';
 import GeocodingService, { PlaceSuggestion } from '../services/geocodingService';
 
@@ -36,7 +38,15 @@ export const LocationSearchScreen = ({ route, navigation }: any) => {
     returnScreen,
   } = route.params || {};
 
-  const { currentLocation, currentAddress } = useLocation();
+  const {
+    currentLocation,
+    currentAddress,
+    isConfirmed,
+    isLoadingLocation,
+    status,
+    error,
+    retryLocation,
+  } = useLocation();
 
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PlaceSuggestion[]>([]);
@@ -105,7 +115,20 @@ export const LocationSearchScreen = ({ route, navigation }: any) => {
     await GeocodingService.saveRecentDestination(place);
 
     if (target === 'origin') {
-      if (currentDestination) {
+      if (returnScreen === 'MapTab') {
+        navigation.navigate('Main', {
+          screen: 'MapTab',
+          params: {
+            origin: selectedPoint,
+            destination: currentDestination,
+          },
+        });
+      } else if (returnScreen === 'MapDetail') {
+        navigation.navigate('MapDetail', {
+          origin: selectedPoint,
+          destination: currentDestination,
+        });
+      } else if (currentDestination) {
         navigation.navigate('RouteComparison', {
           origin: selectedPoint,
           destination: currentDestination,
@@ -114,13 +137,31 @@ export const LocationSearchScreen = ({ route, navigation }: any) => {
         navigation.goBack();
       }
     } else {
-      const activeOrigin: LocationPoint = currentOrigin || {
-        name: currentAddress || 'Current Location',
-        address: currentAddress || 'GPS Position',
-        coordinates: currentLocation || { latitude: 37.7749, longitude: -122.4194 },
-      };
+      const gpsOrigin: LocationPoint | undefined =
+        isConfirmed && currentLocation
+          ? {
+              name: currentAddress || 'Current GPS Position',
+              address:
+                currentAddress ||
+                formatCoordinates(currentLocation.latitude, currentLocation.longitude),
+              coordinates: currentLocation,
+            }
+          : undefined;
+      const activeOrigin = currentOrigin || gpsOrigin;
+      if (!activeOrigin) {
+        setErrorMsg('Please confirm GPS location or select a departure origin first.');
+        return;
+      }
 
-      if (returnScreen === 'MapDetail') {
+      if (returnScreen === 'MapTab') {
+        navigation.navigate('Main', {
+          screen: 'MapTab',
+          params: {
+            origin: activeOrigin,
+            destination: selectedPoint,
+          },
+        });
+      } else if (returnScreen === 'MapDetail') {
         navigation.navigate('MapDetail', {
           origin: activeOrigin,
           destination: selectedPoint,
@@ -135,10 +176,15 @@ export const LocationSearchScreen = ({ route, navigation }: any) => {
   };
 
   const handleSelectCurrentGPS = () => {
-    if (!currentLocation) return;
+    if (!isConfirmed || !currentLocation) {
+      retryLocation();
+      return;
+    }
     const gpsPoint: LocationPoint = {
       name: currentAddress || 'Current GPS Location',
-      address: currentAddress || 'Current GPS Position',
+      address:
+        currentAddress ||
+        formatCoordinates(currentLocation.latitude, currentLocation.longitude),
       coordinates: currentLocation,
     };
 
@@ -178,7 +224,11 @@ export const LocationSearchScreen = ({ route, navigation }: any) => {
               <Ionicons name="search" size={18} color={Theme.colors.teal} style={styles.searchIcon} />
               <TextInput
                 style={styles.searchInput}
-                placeholder={target === 'origin' ? 'Set departure point...' : 'Where to? Street, transit, or landmark...'}
+                placeholder={
+                  target === 'origin'
+                    ? 'Set departure point or Coimbatore PIN...'
+                    : 'Search Indian city, Coimbatore area, or PIN (e.g. 641002)...'
+                }
                 placeholderTextColor={Theme.colors.textMuted}
                 value={query}
                 onChangeText={handleQueryChange}
@@ -208,11 +258,25 @@ export const LocationSearchScreen = ({ route, navigation }: any) => {
             <View style={{ flex: 1 }}>
               <View style={styles.gpsAnchorBadgeRow}>
                 <View style={styles.gpsPulse} />
-                <Text style={styles.gpsAnchorLabel}>VERIFIED DEVICE SENSORS</Text>
+                <Text style={styles.gpsAnchorLabel}>
+                  {isConfirmed && currentLocation
+                    ? 'GPS LOCATION CONFIRMED'
+                    : isLoadingLocation
+                    ? 'DETECTING LOCATION...'
+                    : 'TAP TO RETRY GPS'}
+                </Text>
               </View>
-              <Text style={styles.gpsAnchorTitle}>Use Current GPS Location</Text>
+              <Text style={styles.gpsAnchorTitle}>
+                {isConfirmed && currentLocation
+                  ? 'Use Current GPS Location'
+                  : isLoadingLocation
+                  ? 'Detecting your current location...'
+                  : 'Retry Current GPS Location'}
+              </Text>
               <Text style={styles.gpsAnchorSub} numberOfLines={1}>
-                {currentAddress || 'Acquire high-precision satellite coordinates'}
+                {isConfirmed && currentLocation
+                  ? currentAddress || formatCoordinates(currentLocation.latitude, currentLocation.longitude)
+                  : error || 'Current location unconfirmed — tap to detect GPS'}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={Theme.colors.borderLight} />
