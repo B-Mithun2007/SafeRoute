@@ -70,15 +70,15 @@ export const HeatmapScreen = ({ route, navigation }: any) => {
   const [showSyntheticDemo, setShowSyntheticDemo] = useState<boolean>(true);
 
   const [segments, setSegments] = useState<HeatmapSegment[]>([]);
-  const [segmentsIsDemo, setSegmentsIsDemo] = useState<boolean>(true);
+  const [segmentsIsDemo, setSegmentsIsDemo] = useState<boolean>(false);
   const [selectedSegment, setSelectedSegment] = useState<HeatmapSegment | null>(null);
   const [realIncidents, setRealIncidents] = useState<IncidentReport[]>([]);
   const [facilities, setFacilities] = useState<SafetyFacility[]>([]);
   const [focusRequest, setFocusRequest] = useState<MapFocusRequest | null>(null);
 
   const confirmedLocation = isConfirmed ? currentLocation : null;
-  const centerLat = confirmedLocation?.latitude || Config.DEFAULT_REGION.latitude;
-  const centerLng = confirmedLocation?.longitude || Config.DEFAULT_REGION.longitude;
+  const centerLat = confirmedLocation?.latitude ?? Config.DEFAULT_REGION.latitude;
+  const centerLng = confirmedLocation?.longitude ?? Config.DEFAULT_REGION.longitude;
 
   useEffect(() => {
     let active = true;
@@ -98,6 +98,8 @@ export const HeatmapScreen = ({ route, navigation }: any) => {
 
         if (segRes.segments.length > 0) {
           setSelectedSegment(segRes.segments[0]);
+        } else {
+          setSelectedSegment(null);
         }
       } catch (err) {
         console.warn('Failed to fetch heatmap data:', err);

@@ -14,6 +14,7 @@ import {
   ScrollView,
   useWindowDimensions,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import Theme from '../constants/theme';
 import AtmosphericBackground from '../components/AtmosphericBackground';
 import WorkspaceHeader from '../components/WorkspaceHeader';
@@ -38,6 +39,8 @@ export const RouteComparisonScreen = ({ route, navigation }: any) => {
   const [selectedRouteId, setSelectedRouteId] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isMockData, setIsMockData] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [disclaimer, setDisclaimer] = useState<string | null>(null);
 
   useEffect(() => {
     fetchEvaluatedRoutes();
@@ -45,19 +48,27 @@ export const RouteComparisonScreen = ({ route, navigation }: any) => {
 
   const fetchEvaluatedRoutes = async () => {
     setIsLoading(true);
+    setErrorMsg(null);
+    setRoutesList([]);
+    setSelectedRouteId('');
     try {
       const result = await RouteService.evaluateRoutes({
         origin: origin.coordinates,
         destination: destination.coordinates,
-        travelMode: 'walking',
+        travelMode: 'driving',
       });
       setRoutesList(result.routes);
       setIsMockData(result.isMock);
+      setDisclaimer(result.disclaimer || null);
       if (result.routes.length > 0) {
         setSelectedRouteId(result.routes[0].id);
+      } else {
+        setErrorMsg('No routes were returned for the selected locations.');
       }
-    } catch (err) {
-      console.warn('Failed to load routes:', err);
+    } catch (err: any) {
+      setRoutesList([]);
+      setSelectedRouteId('');
+      setErrorMsg(err?.message || 'Unable to evaluate routes. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -96,6 +107,17 @@ export const RouteComparisonScreen = ({ route, navigation }: any) => {
           <View style={styles.centerLoading}>
             <LoadingIndicator message="Evaluating street illumination, pedestrian density, and hazard telemetry..." />
           </View>
+        ) : errorMsg ? (
+          <View style={styles.centerLoading}>
+            <Ionicons name="alert-circle-outline" size={40} color={Theme.colors.crimson} />
+            <Text style={{ fontSize: 15, fontWeight: '700', color: Theme.colors.textPrimary, marginTop: 10, textAlign: 'center' }}>
+              Route Evaluation Unavailable
+            </Text>
+            <Text style={{ fontSize: 13, color: Theme.colors.textMuted, marginTop: 6, textAlign: 'center', marginBottom: 16 }}>
+              {errorMsg}
+            </Text>
+            <CustomButton title="Retry Route Evaluation" onPress={fetchEvaluatedRoutes} iconName="refresh" />
+          </View>
         ) : (
           <ScrollView contentContainerStyle={[styles.scrollContent, isDesktop && styles.desktopScrollContent]}>
             <View style={[styles.workspaceGrid, isWideDesktop && styles.wideWorkspaceGrid]}>
@@ -114,7 +136,6 @@ export const RouteComparisonScreen = ({ route, navigation }: any) => {
                     <Text style={styles.pointText} numberOfLines={1}>{destination.name}</Text>
                   </View>
                 </View>
-
                 <View style={styles.sectionHeaderRow}>
                   <Text style={styles.sectionHeaderTitle}>
                     Ranked Alternatives ({routesList.length})
@@ -131,6 +152,12 @@ export const RouteComparisonScreen = ({ route, navigation }: any) => {
                     />
                   </View>
                 ))}
+
+                {disclaimer && (
+                  <Text style={{ fontSize: 11, color: Theme.colors.textMuted, marginBottom: 10, lineHeight: 15 }}>
+                    {disclaimer}
+                  </Text>
+                )}
 
                 <View style={[styles.actionDeck, Theme.shadows.card]}>
                   <View style={styles.actionInfo}>

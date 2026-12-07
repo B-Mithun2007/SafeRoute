@@ -6,7 +6,26 @@
  * - Editorial typography scale with strict letter-spacing
  * - Calibrated risk indicators (Emerald, Amber, Crimson, SOS)
  */
-import { ViewStyle, TextStyle } from 'react-native';
+import { Platform, ViewStyle, TextStyle } from 'react-native';
+
+const makeShadow = (
+  color: string,
+  height: number,
+  opacity: number,
+  radius: number,
+  elevation: number,
+  webCss: string
+): ViewStyle =>
+  (Platform.select({
+    web: { boxShadow: webCss } as ViewStyle,
+    default: {
+      shadowColor: color,
+      shadowOffset: { width: 0, height },
+      shadowOpacity: opacity,
+      shadowRadius: radius,
+      elevation,
+    },
+  }) ?? {}) as ViewStyle;
 
 export const Theme = {
   colors: {
@@ -143,55 +162,13 @@ export const Theme = {
   },
 
   shadows: {
-    soft: {
-      shadowColor: '#0F172A',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.04,
-      shadowRadius: 4,
-      elevation: 2,
-    } as ViewStyle,
-    card: {
-      shadowColor: '#0F172A',
-      shadowOffset: { width: 0, height: 3 },
-      shadowOpacity: 0.06,
-      shadowRadius: 12,
-      elevation: 3,
-    } as ViewStyle,
-    cardElevated: {
-      shadowColor: '#080C15',
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.08,
-      shadowRadius: 20,
-      elevation: 6,
-    } as ViewStyle,
-    floating: {
-      shadowColor: '#080C15',
-      shadowOffset: { width: 0, height: 10 },
-      shadowOpacity: 0.14,
-      shadowRadius: 24,
-      elevation: 10,
-    } as ViewStyle,
-    glowTeal: {
-      shadowColor: '#0D9488',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.25,
-      shadowRadius: 10,
-      elevation: 6,
-    } as ViewStyle,
-    glowCyan: {
-      shadowColor: '#0284C7',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.25,
-      shadowRadius: 10,
-      elevation: 6,
-    } as ViewStyle,
-    glowSOS: {
-      shadowColor: '#DC2626',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.35,
-      shadowRadius: 14,
-      elevation: 6,
-    } as ViewStyle,
+    soft: makeShadow('#0F172A', 1, 0.04, 4, 2, '0px 1px 4px rgba(15, 23, 42, 0.04)'),
+    card: makeShadow('#0F172A', 3, 0.06, 12, 3, '0px 3px 12px rgba(15, 23, 42, 0.06)'),
+    cardElevated: makeShadow('#080C15', 8, 0.08, 20, 6, '0px 8px 20px rgba(8, 12, 21, 0.08)'),
+    floating: makeShadow('#080C15', 10, 0.14, 24, 10, '0px 10px 24px rgba(8, 12, 21, 0.14)'),
+    glowTeal: makeShadow('#0D9488', 4, 0.25, 10, 6, '0px 4px 10px rgba(13, 148, 136, 0.25)'),
+    glowCyan: makeShadow('#0284C7', 4, 0.25, 10, 6, '0px 4px 10px rgba(2, 132, 199, 0.25)'),
+    glowSOS: makeShadow('#DC2626', 4, 0.35, 14, 6, '0px 4px 14px rgba(220, 38, 38, 0.35)'),
   },
 };
 

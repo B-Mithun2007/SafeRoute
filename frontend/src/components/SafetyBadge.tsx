@@ -9,7 +9,7 @@ import Theme from '../constants/theme';
 import { RiskLevel } from '../types/route';
 
 interface SafetyBadgeProps {
-  score?: number;
+  score?: number | null;
   riskLevel?: RiskLevel;
   size?: 'small' | 'medium' | 'large';
   showIcon?: boolean;
@@ -17,7 +17,7 @@ interface SafetyBadgeProps {
 
 export const SafetyBadge: React.FC<SafetyBadgeProps> = ({
   score,
-  riskLevel = 'LOW_RISK',
+  riskLevel = 'UNKNOWN',
   size = 'medium',
   showIcon = true,
 }) => {
@@ -40,7 +40,6 @@ export const SafetyBadge: React.FC<SafetyBadgeProps> = ({
           icon: 'alert-circle' as const,
         };
       case 'HIGH_RISK':
-      case 'ELEVATED_RISK':
         return {
           bg: Theme.colors.crimsonBg,
           border: Theme.colors.crimsonBorder,
@@ -53,7 +52,7 @@ export const SafetyBadge: React.FC<SafetyBadgeProps> = ({
           bg: Theme.colors.canvasSubtle,
           border: Theme.colors.borderCard,
           text: Theme.colors.textMuted,
-          label: 'Unverified Area',
+          label: 'Safety data unavailable',
           icon: 'help-circle' as const,
         };
     }
@@ -94,7 +93,7 @@ export const SafetyBadge: React.FC<SafetyBadgeProps> = ({
       >
         {config.label}
       </Text>
-      {typeof score === 'number' && (
+      {typeof score === 'number' && riskLevel !== 'UNKNOWN' && (
         <View style={[styles.scorePill, { backgroundColor: config.border }]}>
           <Text
             style={[

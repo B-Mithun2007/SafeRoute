@@ -192,7 +192,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({ route, navigation, onBackF
     RouteService.evaluateRoutes({
       origin: confirmedUserOrigin,
       destination: destinationPoint.coordinates,
-      travelMode: 'walking',
+      travelMode: 'driving',
     })
       .then((res) => {
         if (!cancelled && res.routes.length > 0) {

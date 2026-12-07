@@ -72,8 +72,6 @@ def determine_risk_level(score: float) -> str:
         return "LOW_RISK"
     elif score >= 50.0:
         return "MODERATE_RISK"
-    elif score >= 30.0:
-        return "ELEVATED_RISK"
     else:
         return "HIGH_RISK"
 

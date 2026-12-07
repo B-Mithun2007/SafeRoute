@@ -3,7 +3,7 @@
  * Strictly separates verified records, official aggregates, community reports,
  * estimated geographical indicators, and synthetic demonstration records.
  */
-import { Coordinates } from './route';
+import { Coordinates, RiskLevel } from './route';
 
 export type IncidentCategory =
   | 'harassment'
@@ -52,7 +52,7 @@ export type HistoricalTimeWindow = '1w' | '1m' | '6m' | '1y' | '2y' | '3y' | 'al
 export interface HeatmapSegment {
   id: string;
   title: string;
-  riskLevel: 'LOW_RISK' | 'MODERATE_RISK' | 'HIGH_RISK';
+  riskLevel: RiskLevel;
   safetyScore: number;
   lightingRating: number;
   crowdDensity: number;

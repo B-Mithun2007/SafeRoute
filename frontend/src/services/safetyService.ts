@@ -1,17 +1,25 @@
 /**
  * Safety Scoring, Coimbatore Neighbourhood Reference Zones, and Heatmap Service.
- * Strictly separates live backend responses, OpenStreetMap-informed corridor metadata,
- * official state-level statistical references, and synthetic demonstration segments.
+ *
+ * NOTE: The backend does not currently expose `/api/safety/heatmap` or
+ * `/api/v1/safety-score`. Route-level safety evaluation is served exclusively
+ * by `POST /api/v1/routes/evaluate` (via `routeService.ts`).
+ *
+ * Never fabricates LOW_RISK scores or heatmap segments when backend endpoints
+ * are unavailable.
  */
-import { apiClient } from './api';
+import { Config } from '../constants/config';
 import { CoimbatoreZone, HeatmapSegment, TimeOfDayFilter } from '../types/incident';
-import { Coordinates } from '../types/route';
+import { Coordinates, RiskLevel } from '../types/route';
+
+export const HEATMAP_API_AVAILABLE = false;
+export const SAFETY_SCORE_API_AVAILABLE = false;
 
 export interface CoordinateSafetyResult {
   safetyScore: number | null;
-  riskLevel: 'LOW_RISK' | 'MODERATE_RISK' | 'HIGH_RISK' | 'UNKNOWN';
+  riskLevel: RiskLevel;
   lighting: number | null;
-  incidentsNearby: number;
+  incidentsNearby: number | null;
   isDemoData: boolean;
   disclaimer: string;
 }
@@ -145,30 +153,16 @@ export const SafetyService = {
    * Get safety rating for a specific geographic coordinate.
    * Returns UNKNOWN rather than fabricating a verified rating when backend scoring is unavailable.
    */
-  async getCoordinateSafety(lat: number, lng: number): Promise<CoordinateSafetyResult> {
-    try {
-      const response = await apiClient.get('/api/v1/safety-score', {
-        params: { lat, lng },
-      });
-      return {
-        safetyScore: response.data.safety_score,
-        riskLevel: response.data.risk_level,
-        lighting: response.data.indicators?.lighting_rating ?? null,
-        incidentsNearby: response.data.indicators?.recent_incidents ?? 0,
-        isDemoData: false,
-        disclaimer: 'Computed by live SafeRoute backend scoring endpoint.',
-      };
-    } catch {
-      return {
-        safetyScore: null,
-        riskLevel: 'UNKNOWN',
-        lighting: null,
-        incidentsNearby: 0,
-        isDemoData: true,
-        disclaimer:
-          'Backend /api/v1/safety-score unavailable. Displaying unverified status — absence of reports does not guarantee safety.',
-      };
-    }
+  async getCoordinateSafety(_lat: number, _lng: number): Promise<CoordinateSafetyResult> {
+    return {
+      safetyScore: null,
+      riskLevel: 'UNKNOWN',
+      lighting: null,
+      incidentsNearby: null,
+      isDemoData: false,
+      disclaimer:
+        'Standalone coordinate safety endpoint is unavailable. Use route evaluation or view unverified status.',
+    };
   },
 
   async getHeatmapSegments(
@@ -181,24 +175,20 @@ export const SafetyService = {
   },
 
   async getHeatmapSegmentsWithMeta(
-    centerLat: number,
-    centerLng: number,
+    _centerLat: number,
+    _centerLng: number,
     timeFilter: TimeOfDayFilter = 'all'
   ): Promise<HeatmapFetchResult> {
-    try {
-      const response = await apiClient.get('/api/safety/heatmap', {
-        params: { lat: centerLat, lng: centerLng, time: timeFilter },
-      });
-      return {
-        segments: response.data,
-        isDemoData: false,
-      };
-    } catch {
+    if (Config.FORCE_MOCK_API) {
       return {
         segments: this._generateCoimbatoreDemoSegments(timeFilter),
         isDemoData: true,
       };
     }
+    return {
+      segments: [],
+      isDemoData: false,
+    };
   },
 
   _generateCoimbatoreDemoSegments(filter: TimeOfDayFilter): HeatmapSegment[] {
@@ -208,15 +198,15 @@ export const SafetyService = {
       {
         id: 'cbe_seg_db_road',
         title: 'RS Puram — DB Road Corridor (Demo)',
-        riskLevel: 'LOW_RISK',
-        safetyScore: isNight ? 82 : 91,
-        lightingRating: 0.9,
-        crowdDensity: 0.86,
+        riskLevel: 'UNKNOWN',
+        safetyScore: 0,
+        lightingRating: 0,
+        crowdDensity: 0,
         recentIncidentsCount: 0,
         timeOfDay: 'all',
         provenance: 'synthetic_demo',
         description:
-          'Synthetic corridor preview: wide commercial road with evening retail activity and streetlighting.',
+          'Demo corridor preview shown only when EXPO_PUBLIC_USE_MOCK_API=true.',
         coordinates: [
           { latitude: 11.0135, longitude: 76.9499 },
           { latitude: 11.0089, longitude: 76.9502 },

@@ -120,13 +120,13 @@ export const LocationSearchScreen = ({ route, navigation }: any) => {
           screen: 'MapTab',
           params: {
             origin: selectedPoint,
-            destination: currentDestination,
+            destination: currentDestination || null,
           },
         });
       } else if (returnScreen === 'MapDetail') {
         navigation.navigate('MapDetail', {
           origin: selectedPoint,
-          destination: currentDestination,
+          destination: currentDestination || null,
         });
       } else if (currentDestination) {
         navigation.navigate('RouteComparison', {
@@ -148,7 +148,7 @@ export const LocationSearchScreen = ({ route, navigation }: any) => {
             }
           : undefined;
       const activeOrigin = currentOrigin || gpsOrigin;
-      if (!activeOrigin) {
+      if (!activeOrigin && returnScreen !== 'MapTab' && returnScreen !== 'MapDetail') {
         setErrorMsg('Please confirm GPS location or select a departure origin first.');
         return;
       }
@@ -157,16 +157,16 @@ export const LocationSearchScreen = ({ route, navigation }: any) => {
         navigation.navigate('Main', {
           screen: 'MapTab',
           params: {
-            origin: activeOrigin,
+            origin: activeOrigin || null,
             destination: selectedPoint,
           },
         });
       } else if (returnScreen === 'MapDetail') {
         navigation.navigate('MapDetail', {
-          origin: activeOrigin,
+          origin: activeOrigin || null,
           destination: selectedPoint,
         });
-      } else {
+      } else if (activeOrigin) {
         navigation.navigate('RouteComparison', {
           origin: activeOrigin,
           destination: selectedPoint,
@@ -189,7 +189,12 @@ export const LocationSearchScreen = ({ route, navigation }: any) => {
     };
 
     if (target === 'origin') {
-      if (currentDestination) {
+      if (returnScreen === 'MapDetail') {
+        navigation.navigate('MapDetail', {
+          origin: gpsPoint,
+          destination: currentDestination || null,
+        });
+      } else if (currentDestination) {
         navigation.navigate('RouteComparison', {
           origin: gpsPoint,
           destination: currentDestination,
@@ -197,6 +202,11 @@ export const LocationSearchScreen = ({ route, navigation }: any) => {
       } else {
         navigation.goBack();
       }
+    } else if (returnScreen === 'MapDetail') {
+      navigation.navigate('MapDetail', {
+        origin: currentOrigin || gpsPoint,
+        destination: gpsPoint,
+      });
     } else {
       navigation.navigate('RouteComparison', {
         origin: gpsPoint,

@@ -3,10 +3,11 @@
  * Strictly separates:
  *  - Verified backend / community session reports
  *  - Isolated Coimbatore Synthetic Demonstration records (explicitly tagged)
- * Preserves Abhaya Grid's historical time-window & hour-of-day filtering and
- * regional radius breakdown without falsifying real crime provenance.
+ *
+ * NOTE: The backend does not currently expose `/api/reports`.
+ * While `INCIDENTS_API_AVAILABLE === false`, this service avoids repeated 404
+ * requests and never fabricates incident reports.
  */
-import { apiClient } from './api';
 import { Config } from '../constants/config';
 import {
   HistoricalTimeWindow,
@@ -17,6 +18,9 @@ import {
 import { Coordinates } from '../types/route';
 import { computeDistanceMeters } from './facilityService';
 
+export const INCIDENTS_API_AVAILABLE = false;
+
+// In-memory store for reports submitted during the current client session only
 let localSubmittedReports: IncidentReport[] = [];
 
 export interface IncidentFetchResult {
@@ -74,9 +78,9 @@ export const IncidentService = {
    * must be retrieved explicitly via `getSyntheticDemoIncidents()`.
    */
   async getNearbyIncidentsWithMeta(
-    lat: number,
-    lng: number,
-    radiusMeters = 3000
+    _lat: number,
+    _lng: number,
+    _radiusMeters = 3000
   ): Promise<IncidentFetchResult> {
     if (Config.FORCE_MOCK_API) {
       return {
@@ -88,34 +92,14 @@ export const IncidentService = {
       };
     }
 
-    try {
-      const response = await apiClient.get('/api/reports', {
-        params: { lat, lng, radius: radiusMeters },
-      });
-      const backendList: IncidentReport[] = (response.data || []).map((r: any) => ({
-        ...r,
-        provenance: 'verified_backend' as const,
-        sourceLabel: 'SafeRoute Backend Database',
-        verificationStatus: r.is_verified ? 'verified' : 'unverified',
-        locationAccuracy: 'exact_pin' as const,
-      }));
-      return {
-        incidents: [...localSubmittedReports, ...backendList],
-        verifiedCount: backendList.length,
-        communitySessionCount: localSubmittedReports.length,
-        isDemoData: false,
-        sourceMessage: 'Live SafeRoute Incident Feed',
-      };
-    } catch {
-      return {
-        incidents: [...localSubmittedReports],
-        verifiedCount: 0,
-        communitySessionCount: localSubmittedReports.length,
-        isDemoData: true,
-        sourceMessage:
-          'Backend /api/reports unavailable — showing session community submissions. Toggle Synthetic Demo Layer for visual testing.',
-      };
-    }
+    return {
+      incidents: [...localSubmittedReports],
+      verifiedCount: 0,
+      communitySessionCount: localSubmittedReports.length,
+      isDemoData: false,
+      sourceMessage:
+        'Backend /api/reports endpoint is not available yet — showing session community submissions only.',
+    };
   },
 
   /**
@@ -365,52 +349,16 @@ export const IncidentService = {
       locationAccuracy: 'exact_pin',
     };
 
-    if (Config.FORCE_MOCK_API) {
-      localSubmittedReports = [newReport, ...localSubmittedReports];
-      return {
-        success: true,
-        persistedToBackend: false,
-        isLocalOnly: true,
-        statusMessage: 'Saved in local simulation mode (EXPO_PUBLIC_USE_MOCK_API=true).',
-        report: newReport,
-      };
-    }
-
-    try {
-      const response = await apiClient.post('/api/reports', reportData);
-      const serverReport: IncidentReport = response.data?.report || {
-        ...newReport,
-        id: response.data?.id || newReport.id,
-        provenance: 'verified_backend',
-        sourceLabel: 'SafeRoute Backend Database',
-      };
-      localSubmittedReports = [serverReport, ...localSubmittedReports];
-      return {
-        success: true,
-        persistedToBackend: true,
-        isLocalOnly: false,
-        statusMessage: 'Confirmed and persisted to SafeRoute backend.',
-        report: serverReport,
-      };
-    } catch (err: any) {
-      const isEndpointMissing = err?.status === 404;
-      const isNetworkDown = Boolean(err?.isNetworkError);
-
-      if (isEndpointMissing || isNetworkDown) {
-        localSubmittedReports = [newReport, ...localSubmittedReports];
-        return {
-          success: true,
-          persistedToBackend: false,
-          isLocalOnly: true,
-          statusMessage: isEndpointMissing
-            ? 'Backend /api/reports endpoint not yet deployed — saved to local session map preview only.'
-            : 'Backend unreachable — saved locally to session map preview only.',
-          report: newReport,
-        };
-      }
-
-      throw err;
-    }
+    localSubmittedReports = [newReport, ...localSubmittedReports];
+    return {
+      success: true,
+      persistedToBackend: false,
+      isLocalOnly: true,
+      statusMessage: Config.FORCE_MOCK_API
+        ? 'Saved in local simulation mode (EXPO_PUBLIC_USE_MOCK_API=true).'
+        : 'Backend /api/reports endpoint not yet deployed — saved to local session map preview only.',
+      report: newReport,
+    };
   },
 };
 

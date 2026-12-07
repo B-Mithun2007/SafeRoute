@@ -23,6 +23,7 @@ export const Config = {
   AUTO_FALLBACK_TO_MOCK: process.env.EXPO_PUBLIC_AUTO_FALLBACK === 'true',
 
   // Primary Geospatial Focus: Coimbatore, Tamil Nadu, India
+  // Used ONLY as map default when device GPS is unavailable — never treated as confirmed GPS.
   DEFAULT_CITY: 'Coimbatore',
   DEFAULT_STATE: 'Tamil Nadu',
   DEFAULT_COUNTRY_CODE: 'in',
@@ -38,7 +39,7 @@ export const Config = {
     north: 11.14,
     east: 77.09,
   },
-
+  FALLBACK_LOCATION_LABEL: 'Coimbatore, Tamil Nadu (Default Fallback)',
   STORAGE_KEYS: {
     AUTH_TOKEN: '@saferoute_auth_token',
     USER_PROFILE: '@saferoute_user_profile',

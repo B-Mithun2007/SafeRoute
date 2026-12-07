@@ -88,9 +88,11 @@ export const RouteCard: React.FC<RouteCardProps> = ({
         <View style={styles.statItem}>
           <Ionicons name="sunny-outline" size={15} color={Theme.colors.amber} />
           <Text style={styles.statValue}>
-            {typeof route.wellLitPercentage === 'number' ? `${Math.round(route.wellLitPercentage)}%` : '85%'}
+            {typeof route.wellLitPercentage === 'number' ? `${Math.round(route.wellLitPercentage)}%` : 'Unavailable'}
           </Text>
-          <Text style={styles.statLabel}>Illumination</Text>
+          <Text style={styles.statLabel}>
+            {typeof route.wellLitPercentage === 'number' ? 'Illumination' : 'Lighting unavailable'}
+          </Text>
         </View>
 
         <View style={styles.statDivider} />
