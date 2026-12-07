@@ -1,0 +1,121 @@
+{
+  "model_format": "grid_cell_time_band_v1",
+  "feature_names": [
+    "band_morning",
+    "band_afternoon",
+    "band_evening",
+    "band_night",
+    "reports_band_3m",
+    "reports_band_12m",
+    "reports_cell_all_bands_12m",
+    "reports_neighbours_band_12m",
+    "months_with_reports_band_12m",
+    "verified_share_12m",
+    "mean_severity_12m"
+  ],
+  "class_labels": [
+    "HIGH_RISK",
+    "LOW_RISK",
+    "MODERATE_RISK"
+  ],
+  "model_version": "cart-cbe-20261206-791601a995-SYNTHETIC",
+  "training_region_bbox": [
+    10.9,
+    76.88,
+    11.102120014372979,
+    77.0813274100702
+  ],
+  "grid": {
+    "min_lat": 10.9,
+    "min_lng": 76.88,
+    "max_lat": 11.1,
+    "max_lng": 77.08,
+    "cell_size_m": 500.0
+  },
+  "cell_system": "grid",
+  "features_as_of": "2025-12",
+  "data_period": "2021-01..2025-12",
+  "data_source": "SYNTHETIC test data (ml/src/synthetic.py)",
+  "source_types": [
+    "synthetic_test"
+  ],
+  "data_hash": "791601a995",
+  "is_synthetic": true,
+  "coverage_mode": "community",
+  "label_thresholds": {
+    "low_max": 0,
+    "high_min": 2
+  },
+  "label_horizon_months": 3,
+  "metrics": {
+    "test": {
+      "n": 30216,
+      "accuracy": 0.7114,
+      "macro_precision": 0.4368,
+      "macro_recall": 0.5986,
+      "macro_f1": 0.4523,
+      "weighted_f1": 0.7694,
+      "per_class": {
+        "LOW_RISK": {
+          "precision": 0.9619,
+          "recall": 0.7398,
+          "f1": 0.8363,
+          "support": 26649
+        },
+        "MODERATE_RISK": {
+          "precision": 0.1918,
+          "recall": 0.4829,
+          "f1": 0.2745,
+          "support": 2918
+        },
+        "HIGH_RISK": {
+          "precision": 0.1567,
+          "recall": 0.5732,
+          "f1": 0.2461,
+          "support": 649
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "LOW_RISK",
+          "MODERATE_RISK",
+          "HIGH_RISK"
+        ],
+        "rows_true_cols_pred": [
+          [
+            19714,
+            5699,
+            1236
+          ],
+          [
+            743,
+            1409,
+            766
+          ],
+          [
+            38,
+            239,
+            372
+          ]
+        ]
+      }
+    },
+    "cv": {
+      "n_splits": 4,
+      "best_params": {
+        "max_depth": 2,
+        "min_samples_leaf": 50
+      },
+      "best_score": 0.4925,
+      "best_std": 0.0295
+    },
+    "baselines": {
+      "majority class (always LOW_RISK)": 0.3124,
+      "persistence (last 3 months' count, same thresholds)": 0.4181
+    }
+  },
+  "recommended_for_ml_mode": false,
+  "created_at": "2026-12-06T15:31:43+00:00",
+  "sklearn_version": "1.7.2",
+  "n_covered_cells": 1157
+}

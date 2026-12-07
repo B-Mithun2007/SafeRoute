@@ -1,0 +1,423 @@
+{
+  "contract": "grid_cell_time_band_v1",
+  "data_source": "SYNTHETIC test data (ml/src/synthetic.py)",
+  "created_at": "2026-12-06T15:31:43+00:00",
+  "coverage_mode": "community",
+  "cleaning": {
+    "input_rows": 21718,
+    "output_rows": 21711,
+    "dropped": {
+      "invalid_coordinates": 1,
+      "missing_or_invalid_timestamp": 1,
+      "location_too_imprecise_for_cell": 1,
+      "outside_grid": 1,
+      "duplicate_id": 3
+    },
+    "notes": [
+      "source_type values: ['synthetic_test']"
+    ]
+  },
+  "is_synthetic": true,
+  "cell_system": "grid",
+  "source_types": [
+    "synthetic_test"
+  ],
+  "data_period": "2021-01..2025-12",
+  "status": "TRAINED",
+  "model_version": "cart-cbe-20261206-791601a995-SYNTHETIC",
+  "label_horizon_months": 3,
+  "label_thresholds": {
+    "low_max": 0,
+    "high_min": 2
+  },
+  "split": {
+    "train_origins": "2021-12..2024-12",
+    "test_origins": "2025-04..2025-09"
+  },
+  "row_counts": {
+    "train": 200044,
+    "test": 30216,
+    "uncovered_excluded": 116836
+  },
+  "class_distribution": {
+    "train": {
+      "LOW_RISK": 170848,
+      "MODERATE_RISK": 22208,
+      "HIGH_RISK": 6988
+    },
+    "test": {
+      "LOW_RISK": 26649,
+      "MODERATE_RISK": 2918,
+      "HIGH_RISK": 649
+    }
+  },
+  "cv": {
+    "n_splits": 4,
+    "best_params": {
+      "max_depth": 2,
+      "min_samples_leaf": 50
+    },
+    "best_score": 0.4925,
+    "best_std": 0.0295
+  },
+  "cv_grid": [
+    {
+      "max_depth": 2,
+      "min_samples_leaf": 10,
+      "mean": 0.49250000000000005,
+      "std": 0.029452079722831127
+    },
+    {
+      "max_depth": 2,
+      "min_samples_leaf": 25,
+      "mean": 0.49250000000000005,
+      "std": 0.029452079722831127
+    },
+    {
+      "max_depth": 2,
+      "min_samples_leaf": 50,
+      "mean": 0.49250000000000005,
+      "std": 0.029452079722831127
+    },
+    {
+      "max_depth": 3,
+      "min_samples_leaf": 10,
+      "mean": 0.44442499999999996,
+      "std": 0.0495252145376474
+    },
+    {
+      "max_depth": 3,
+      "min_samples_leaf": 25,
+      "mean": 0.44442499999999996,
+      "std": 0.0495252145376474
+    },
+    {
+      "max_depth": 3,
+      "min_samples_leaf": 50,
+      "mean": 0.44442499999999996,
+      "std": 0.0495252145376474
+    },
+    {
+      "max_depth": 4,
+      "min_samples_leaf": 10,
+      "mean": 0.463125,
+      "std": 0.04601317066884221
+    },
+    {
+      "max_depth": 4,
+      "min_samples_leaf": 25,
+      "mean": 0.463125,
+      "std": 0.04601317066884221
+    },
+    {
+      "max_depth": 4,
+      "min_samples_leaf": 50,
+      "mean": 0.463025,
+      "std": 0.046129891339564195
+    },
+    {
+      "max_depth": 5,
+      "min_samples_leaf": 10,
+      "mean": 0.4609,
+      "std": 0.044374542251160165
+    },
+    {
+      "max_depth": 5,
+      "min_samples_leaf": 25,
+      "mean": 0.46075,
+      "std": 0.04447608908166274
+    },
+    {
+      "max_depth": 5,
+      "min_samples_leaf": 50,
+      "mean": 0.46045,
+      "std": 0.04427056019523583
+    },
+    {
+      "max_depth": 6,
+      "min_samples_leaf": 10,
+      "mean": 0.453575,
+      "std": 0.042502963131998216
+    },
+    {
+      "max_depth": 6,
+      "min_samples_leaf": 25,
+      "mean": 0.4536,
+      "std": 0.04263197157064167
+    },
+    {
+      "max_depth": 6,
+      "min_samples_leaf": 50,
+      "mean": 0.45457499999999995,
+      "std": 0.04151200880468206
+    }
+  ],
+  "train": {
+    "n": 200044,
+    "accuracy": 0.7146,
+    "macro_precision": 0.4614,
+    "macro_recall": 0.6037,
+    "macro_f1": 0.4828,
+    "weighted_f1": 0.7635,
+    "per_class": {
+      "LOW_RISK": {
+        "precision": 0.9558,
+        "recall": 0.7544,
+        "f1": 0.8433,
+        "support": 170848
+      },
+      "MODERATE_RISK": {
+        "precision": 0.218,
+        "recall": 0.4386,
+        "f1": 0.2913,
+        "support": 22208
+      },
+      "HIGH_RISK": {
+        "precision": 0.2104,
+        "recall": 0.6181,
+        "f1": 0.3139,
+        "support": 6988
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "LOW_RISK",
+        "MODERATE_RISK",
+        "HIGH_RISK"
+      ],
+      "rows_true_cols_pred": [
+        [
+          128892,
+          32559,
+          9397
+        ],
+        [
+          5658,
+          9740,
+          6810
+        ],
+        [
+          299,
+          2370,
+          4319
+        ]
+      ]
+    }
+  },
+  "test": {
+    "n": 30216,
+    "accuracy": 0.7114,
+    "macro_precision": 0.4368,
+    "macro_recall": 0.5986,
+    "macro_f1": 0.4523,
+    "weighted_f1": 0.7694,
+    "per_class": {
+      "LOW_RISK": {
+        "precision": 0.9619,
+        "recall": 0.7398,
+        "f1": 0.8363,
+        "support": 26649
+      },
+      "MODERATE_RISK": {
+        "precision": 0.1918,
+        "recall": 0.4829,
+        "f1": 0.2745,
+        "support": 2918
+      },
+      "HIGH_RISK": {
+        "precision": 0.1567,
+        "recall": 0.5732,
+        "f1": 0.2461,
+        "support": 649
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "LOW_RISK",
+        "MODERATE_RISK",
+        "HIGH_RISK"
+      ],
+      "rows_true_cols_pred": [
+        [
+          19714,
+          5699,
+          1236
+        ],
+        [
+          743,
+          1409,
+          766
+        ],
+        [
+          38,
+          239,
+          372
+        ]
+      ]
+    }
+  },
+  "baselines": {
+    "majority class (always LOW_RISK)": {
+      "n": 30216,
+      "accuracy": 0.8819,
+      "macro_precision": 0.294,
+      "macro_recall": 0.3333,
+      "macro_f1": 0.3124,
+      "weighted_f1": 0.8266,
+      "per_class": {
+        "LOW_RISK": {
+          "precision": 0.8819,
+          "recall": 1.0,
+          "f1": 0.9373,
+          "support": 26649
+        },
+        "MODERATE_RISK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 2918
+        },
+        "HIGH_RISK": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 649
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "LOW_RISK",
+          "MODERATE_RISK",
+          "HIGH_RISK"
+        ],
+        "rows_true_cols_pred": [
+          [
+            26649,
+            0,
+            0
+          ],
+          [
+            2918,
+            0,
+            0
+          ],
+          [
+            649,
+            0,
+            0
+          ]
+        ]
+      }
+    },
+    "persistence (last 3 months' count, same thresholds)": {
+      "n": 30216,
+      "accuracy": 0.8133,
+      "macro_precision": 0.4139,
+      "macro_recall": 0.4232,
+      "macro_f1": 0.4181,
+      "weighted_f1": 0.818,
+      "per_class": {
+        "LOW_RISK": {
+          "precision": 0.9079,
+          "recall": 0.8944,
+          "f1": 0.9011,
+          "support": 26649
+        },
+        "MODERATE_RISK": {
+          "precision": 0.1997,
+          "recall": 0.2197,
+          "f1": 0.2092,
+          "support": 2918
+        },
+        "HIGH_RISK": {
+          "precision": 0.1341,
+          "recall": 0.1556,
+          "f1": 0.1441,
+          "support": 649
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "LOW_RISK",
+          "MODERATE_RISK",
+          "HIGH_RISK"
+        ],
+        "rows_true_cols_pred": [
+          [
+            23834,
+            2382,
+            433
+          ],
+          [
+            2058,
+            641,
+            219
+          ],
+          [
+            361,
+            187,
+            101
+          ]
+        ]
+      }
+    }
+  },
+  "min_margin_over_baselines": 0.02,
+  "beats_baselines": true,
+  "recommended_for_ml_mode": false,
+  "overfit": {
+    "train_test_gap": 0.0305,
+    "flag_threshold": 0.1,
+    "flagged": false,
+    "depth_curve": [
+      {
+        "max_depth": 2,
+        "train_macro_f1": 0.4828,
+        "test_macro_f1": 0.4523
+      },
+      {
+        "max_depth": 3,
+        "train_macro_f1": 0.4652,
+        "test_macro_f1": 0.4336
+      },
+      {
+        "max_depth": 4,
+        "train_macro_f1": 0.4561,
+        "test_macro_f1": 0.4283
+      },
+      {
+        "max_depth": 5,
+        "train_macro_f1": 0.4619,
+        "test_macro_f1": 0.4313
+      },
+      {
+        "max_depth": 6,
+        "train_macro_f1": 0.463,
+        "test_macro_f1": 0.4306
+      }
+    ]
+  },
+  "feature_importance": {
+    "reports_neighbours_band_12m": 1.0,
+    "band_morning": 0.0,
+    "band_afternoon": 0.0,
+    "band_evening": 0.0,
+    "band_night": 0.0,
+    "reports_band_3m": 0.0,
+    "reports_band_12m": 0.0,
+    "reports_cell_all_bands_12m": 0.0,
+    "months_with_reports_band_12m": 0.0,
+    "verified_share_12m": 0.0,
+    "mean_severity_12m": 0.0
+  },
+  "tree_rules": "|--- reports_neighbours_band_12m <= 5.50\n|   |--- reports_neighbours_band_12m <= 2.50\n|   |   |--- class: LOW_RISK\n|   |--- reports_neighbours_band_12m >  2.50\n|   |   |--- class: LOW_RISK\n|--- reports_neighbours_band_12m >  5.50\n|   |--- reports_neighbours_band_12m <= 18.50\n|   |   |--- class: MODERATE_RISK\n|   |--- reports_neighbours_band_12m >  18.50\n|   |   |--- class: HIGH_RISK\n",
+  "limitations": [
+    "TRAINED ON SYNTHETIC DATA: metrics show the pipeline works, nothing about real-world risk.",
+    "Predicts REPORTED incidents, not all incidents: under-reporting differs by place, time and group, so a low class can reflect low reporting.",
+    "Classes are relative to the training data (quantile thresholds), not absolute safety ratings, and never a guarantee of safety.",
+    "Cells or bands without coverage are UNKNOWN; the model gives no answer there.",
+    "Only past report counts, verification share and severity are used; lighting, footfall, transport and land use are not available yet.",
+    "Valid only inside the training region and period; predictions use features as of the last month in the data and age as time passes."
+  ],
+  "covered_cells_at_as_of": 1157
+}
