@@ -1,7 +1,7 @@
 {
   "contract": "grid_cell_time_band_v1",
   "data_source": "SYNTHETIC test data (ml/src/synthetic.py)",
-  "created_at": "2026-12-06T15:31:43+00:00",
+  "created_at": "2026-12-10T15:18:54+00:00",
   "coverage_mode": "community",
   "cleaning": {
     "input_rows": 21718,
@@ -24,7 +24,7 @@
   ],
   "data_period": "2021-01..2025-12",
   "status": "TRAINED",
-  "model_version": "cart-cbe-20261206-791601a995-SYNTHETIC",
+  "model_version": "cart-cbe-20261210-791601a995-SYNTHETIC",
   "label_horizon_months": 3,
   "label_thresholds": {
     "low_max": 0,

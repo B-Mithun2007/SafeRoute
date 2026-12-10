@@ -1,6 +1,6 @@
-# SafeRoute-AI: ML ↔ Backend contract `grid_cell_time_band_v1` (v1.0, agreed)
+# SafeRoute-AI: ML ↔ Backend contract `grid_cell_time_band_v1` (v1.1, proposed)
 
-**Status:** AGREED on 6 Dec 2026 by AI/ML and Backend. The ML side is implemented in `ml/src/` (branch `feature/ai-ml`) and tested on synthetic data only.
+**Status:** v1.0 was AGREED on 6 Dec 2026 by AI/ML and Backend. v1.1 (branch `feature/ml-improvements`) is a compatible change that needs backend sign-off; see the change log at the end. The ML side is implemented in `ml/src/` and tested on synthetic data only.
 
 **ML inference is OFF in development and production.** The only model so far is synthetic, so it may run only under `ENVIRONMENT=test`. The rule-based scorer stays the default until a model trained on genuine, validated data (police statistics or verified community reports) meets the bar in Section 7 and the team agrees to switch it on.
 
@@ -49,7 +49,9 @@ predict_cell_risk(cells: list[str], time_band: str,
 ```
 - `risk_level` is one of `LOW_RISK | MODERATE_RISK | HIGH_RISK | UNKNOWN` (agreed). `MEDIUM` is not used; it means `MODERATE_RISK`. `ELEVATED_RISK` is retired: the ML module never outputs it, and the backend and frontend migrate away from it (Section 9).
 - `reason` is one of `insufficient_coverage | outside_training_region | invalid_cell_id | invalid_time_band | model_unavailable | synthetic_model_refused | prediction_failed`.
-- `cells` keeps the request order and has one entry per input.
+- `cells` keeps the request order and has one entry per input, duplicates included.
+- An empty `cells` list returns `status: OK` with `cells: []`.
+- Non-string items, empty strings, `"OUTSIDE_GRID"` and other invalid ids → `UNKNOWN` with reason `invalid_cell_id` (or `outside_training_region` for a well-formed id outside the grid).
 
 **What the backend does with `status`:**
 - `MODEL_UNAVAILABLE`, `OUT_OF_REGION` → use the rule-based scorer and add an explanation.
@@ -65,7 +67,8 @@ predict_cell_risk(cells: list[str], time_band: str,
 | `model_version` | `cart-cbe-<date>-<data hash>`, plus `-SYNTHETIC` when synthetic |
 | `training_region_bbox` | `(min_lat, min_lng, max_lat, max_lng)`, the backend's order |
 | `grid`, `cell_system`, `covered_cells` | grid spec and covered cells |
-| `feature_store`, `features_as_of` | features per (cell, band) as of the last data month |
+| `feature_store` | **v1.1:** a plain `dict` `{(cell_id, band): {<the 11 feature names>: float (NaN = unknown), "covered": bool}}`. v1.0 artifacts stored a pandas DataFrame, which the backend loader rejects |
+| `features_as_of` | `YYYY-MM`, the last data month the features come from |
 | `data_period`, `data_source`, `source_types`, `data_hash` | provenance |
 | `is_synthetic` | bool |
 | `coverage_mode`, `label_thresholds`, `label_horizon_months` | how the labels were made |
@@ -104,8 +107,18 @@ Training data must be genuine. On the time-based held-out test, macro-F1 must be
 - Suggestion: fold the old ELEVATED band (50–75) into `HIGH_RISK`, so no route's risk is understated.
 - Remove `ELEVATED_RISK` from `RiskLevel` (backend schema), `VALID_RISK_CLASS_LABELS`, the frontend `RiskLevel` type, badges and tests in the same change.
 
+## 10. Feature order (part of the contract)
+`band_morning, band_afternoon, band_evening, band_night, reports_band_3m, reports_band_12m, reports_cell_all_bands_12m, reports_neighbours_band_12m, months_with_reports_band_12m, verified_share_12m, mean_severity_12m`.
+Changing names or order is a contract change. `ml/tests/test_contract.py` enforces the order.
+
+## Change log
+| Version | Date | Change |
+|---|---|---|
+| v1.0 | 2026-12-06 | Agreed: labels, separate cell model path, route aggregation, 500 m cells, ML only under `ENVIRONMENT=test` |
+| v1.1 | 2026-12-10 | `feature_store` is a plain dict (Section 5), so real artifacts pass the backend loader. Request edge cases documented (Section 4). Feature order written down (Section 10). No backend code change is needed for v1.1 |
+
 ## Sign-off
 | Role | Name | Date |
 |---|---|---|
-| AI/ML | | 2026-12-06 |
-| Backend | | 2026-12-06 |
+| AI/ML | | 2026-12-06 (v1.0), 2026-12-10 (v1.1) |
+| Backend | | 2026-12-06 (v1.0), v1.1 pending |

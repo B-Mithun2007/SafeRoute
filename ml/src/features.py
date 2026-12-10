@@ -252,3 +252,39 @@ def apply_thresholds(counts: pd.Series, th: LabelThresholds) -> pd.Series:
     out[c >= th.high_min] = RISK_CLASSES[2]
     out[c.isna()] = np.nan
     return out
+
+
+# ---------------------------------------------------------------------------
+# feature store <-> plain dict (artifact format, contract v1.1)
+# ---------------------------------------------------------------------------
+def store_to_dict(store: pd.DataFrame) -> Dict[Tuple[str, str], Dict[str, object]]:
+    """{(cell_id, band): {<11 features>: float (NaN allowed), "covered": bool}}.
+
+    A plain dict keeps the artifact readable by the backend without pandas
+    (contract v1.1, Section 5). Feature values are Python floats; NaN means unknown.
+    """
+    out: Dict[Tuple[str, str], Dict[str, object]] = {}
+    for rec in store.to_dict("records"):
+        row: Dict[str, object] = {f: float(rec[f]) for f in FEATURE_NAMES}
+        row["covered"] = bool(rec["covered"])
+        out[(str(rec["cell_id"]), str(rec["band"]))] = row
+    return out
+
+
+def store_from_dict(store: object) -> pd.DataFrame:
+    """Inverse of store_to_dict. Also accepts a DataFrame (artifacts written before v1.1)."""
+    if isinstance(store, pd.DataFrame):
+        return store[["cell_id", "band", "covered", *FEATURE_NAMES]].reset_index(drop=True)
+    if not isinstance(store, dict):
+        raise TypeError("feature_store must be a dict (v1.1) or a DataFrame (v1.0).")
+    recs = []
+    for key, row in store.items():
+        if not (isinstance(key, tuple) and len(key) == 2) or not isinstance(row, dict):
+            raise TypeError("feature_store keys must be (cell_id, band) tuples with dict values.")
+        missing = [f for f in FEATURE_NAMES if f not in row] + ([] if "covered" in row else ["covered"])
+        if missing:
+            raise TypeError(f"feature_store row {key} missing {missing}")
+        rec = {"cell_id": str(key[0]), "band": str(key[1]), "covered": bool(row["covered"])}
+        rec.update({f: float(row[f]) for f in FEATURE_NAMES})
+        recs.append(rec)
+    return pd.DataFrame.from_records(recs, columns=["cell_id", "band", "covered", *FEATURE_NAMES])

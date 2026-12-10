@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from ml.src.config import CONTRACT_NAME, RISK_CLASSES
-from ml.src.features import FEATURE_NAMES
+from ml.src.features import FEATURE_NAMES, store_from_dict, store_to_dict
 from ml.src.predict import clear_cache, predict_cell_risk
 from ml.src.train import run, save_outputs, time_folds
 
@@ -65,7 +65,7 @@ def _fresh_cache(monkeypatch):
 
 
 def _covered_and_uncovered(art, band="EVENING"):
-    s = art["feature_store"]
+    s = store_from_dict(art["feature_store"])
     s = s[s["band"] == band]
     return s[s["covered"]]["cell_id"].tolist(), s[~s["covered"]]["cell_id"].tolist()
 
@@ -92,13 +92,13 @@ def test_uncovered_cells_are_unknown_never_low(trained, tmp_path):
     _, art, _ = trained
     # Mark the cells the model would call LOW_RISK as uncovered: they must become UNKNOWN.
     a = dict(art)
-    store = art["feature_store"].copy()
+    store = store_from_dict(art["feature_store"])
     ev = store["band"] == "EVENING"
     low = store[ev & store["covered"]]
     low_cells = low["cell_id"][art["model"].predict(low[list(FEATURE_NAMES)]) == "LOW_RISK"].tolist()[:5]
     assert low_cells, "fixture should have cells predicted LOW_RISK"
     store.loc[store["cell_id"].isin(low_cells), "covered"] = False
-    a["feature_store"] = store
+    a["feature_store"] = store_to_dict(store)
     p = tmp_path / "uncovered.joblib"
     joblib.dump(a, p)
     unc = low_cells

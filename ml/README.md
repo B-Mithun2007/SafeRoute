@@ -41,8 +41,11 @@ pip install -r ml\requirements.txt
 ## Run the tests
 
 ```powershell
-python -m pytest ml\tests -q
+python -m pytest ml\tests -q -rxX
 ```
+
+Expected: `82 passed, 2 xfailed`. The 2 xfails are known **backend** issues (UTC time bands; fallback coverage). They pass automatically once the backend fixes them, then their markers should be removed.
+`test_backend_integration.py` loads the backend's `cell_model_loader.py` and `cell_aggregator.py` read-only, and is skipped if the backend isn't present.
 
 ## Train on synthetic data (pipeline check only)
 
@@ -129,6 +132,6 @@ Otherwise the backend stays on its rule-based scorer.
 | `src/evaluate.py` | Metrics, baselines, Markdown report |
 | `src/predict.py` | `predict_cell_risk()` |
 | `src/synthetic.py` | **Synthetic** data for tests and demos only |
-| `tests/` | 42 tests (leakage, UNKNOWN rule, synthetic refusal, insufficient-data gate, …) |
+| `tests/` | 84 tests: contract (grid, 11-feature order, schemas, classes, bands, bad input), backend integration with a real artifact, leakage, UNKNOWN rule, synthetic refusal, insufficient-data gate. Results: [`docs/ml/ML_TEST_REPORT.md`](../docs/ml/ML_TEST_REPORT.md) |
 
 The older files `ml/predict.py`, `ml/preprocessing.py` and `ml/train.py` are left untouched until the team agrees how to retire them.

@@ -46,6 +46,15 @@ Missing values stay `NaN`. sklearn ≥ 1.3 trees support missing values natively
 
 The only numbers so far come from **synthetic** data. They show that the pipeline runs, not that the model works. **No real-world accuracy is claimed.**
 
+## Test results (synthetic only)
+See [`docs/ml/ML_TEST_REPORT.md`](../docs/ml/ML_TEST_REPORT.md).
+- 82 tests pass and 2 known backend issues are tracked as xfail.
+- On synthetic data: test macro-F1 0.452, against 0.312 for the majority baseline and 0.418 for persistence.
+- MODERATE and HIGH precision is only 0.16–0.19.
+- The chosen depth-2 tree splits only on neighbour report counts.
+
+None of this says anything about real-world accuracy.
+
 ## Known limitations and bias
 - Reported incidents ≠ incidents. Under-reporting varies by area, time and the people affected.
 - Community reports skew toward places where app users are.
