@@ -28,7 +28,7 @@ import pandas as pd
 from sklearn.tree import DecisionTreeClassifier
 
 from ml.src.config import CONTRACT_NAME, DEFAULT_ARTIFACT_NAME, RISK_CLASSES, UNKNOWN
-from ml.src.features import FEATURE_NAMES
+from ml.src.features import FEATURE_NAMES, store_from_dict
 from ml.src.grid import Grid, grid_from_dict
 from ml.src.time_bands import normalize_band
 
@@ -81,6 +81,8 @@ def validate_artifact(art: Any) -> None:
         raise ArtifactError(f"class_labels invalid: {art['class_labels']}")
     if not isinstance(art["is_synthetic"], bool):
         raise ArtifactError("is_synthetic must be a bool.")
+    if not isinstance(art["feature_store"], (dict, pd.DataFrame)):
+        raise ArtifactError("feature_store must be a dict (contract v1.1).")
 
 
 def load_artifact(model_path: Optional[str] = None) -> Dict[str, Any]:
@@ -96,7 +98,7 @@ def load_artifact(model_path: Optional[str] = None) -> Dict[str, Any]:
             return hit[1]
         art = joblib.load(path)
         validate_artifact(art)
-        store = art["feature_store"].copy()
+        store = store_from_dict(art["feature_store"])
         art["_index"] = {(r.cell_id, r.band): i for i, r in enumerate(store[["cell_id", "band"]].itertuples(index=False))}
         art["_store"] = store
         art["_grid"] = grid_from_dict(art["grid"])

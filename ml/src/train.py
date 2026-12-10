@@ -57,6 +57,7 @@ from ml.src.features import (
     build_rows,
     fit_thresholds,
     month_range,
+    store_to_dict,
 )
 from ml.src.grid import Grid
 from ml.src.preprocessing import aggregate_points, clean_points, load_aggregates
@@ -330,7 +331,7 @@ def run(
         "grid": grid.spec.as_dict(),
         "cell_system": cell_system,
         "covered_cells": covered_list,
-        "feature_store": store,
+        "feature_store": store_to_dict(store),   # plain dict (contract v1.1)
         "features_as_of": months[-1],
         "data_period": summary["data_period"],
         "data_source": source_name,

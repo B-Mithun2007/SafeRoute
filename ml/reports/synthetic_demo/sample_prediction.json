@@ -14,7 +14,7 @@
   "response": {
     "contract": "grid_cell_time_band_v1",
     "status": "OK",
-    "model_version": "cart-cbe-20261206-791601a995-SYNTHETIC",
+    "model_version": "cart-cbe-20261210-791601a995-SYNTHETIC",
     "is_synthetic": true,
     "time_band": "EVENING",
     "features_as_of": "2025-12",
